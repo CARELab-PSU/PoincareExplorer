@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cislunar Section Explorer</title>
+<meta name="description" content="Interactive cislunar Poincaré sections, chaos indicators and periodic orbits across six dynamical models.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0f15; --bar:#0e131b; --surface:#0f151e; --well:#121925; --line:#1a2230; --line2:#243045;
+    --text:#d8dee8; --bright:#f1f4f8; --muted:#a3adbd; --dim:#7f8ba0;
+    --accent:#e3a04f; --accent-hi:#f2bb76; --teal:#5ee0c8; --sel:#ffe2b0; --good:#8fd48a; --warn:#e8b45a; --bad:#ff7a90;
+    --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  [hidden]{display:none !important;}
+  html,body{height:100%;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;overflow:hidden;}
+  button,select,input{font:inherit;color:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .mono{font-family:var(--mono);}
+  #app{display:grid;grid-template-rows:auto auto 1fr;height:100vh;}
+
+  /* ---------- top bar ---------- */
+  header{display:flex;align-items:center;gap:20px;padding:10px 20px;background:var(--bar);border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.01em;white-space:nowrap;}
+  .seg{display:flex;gap:2px;padding:3px;background:var(--well);border:1px solid #1d2635;border-radius:8px;}
+  .seg button{border:0;border-radius:6px;background:transparent;color:var(--muted);padding:6px 12px;font-size:13px;}
+  .seg button:hover:not(:disabled){color:var(--bright);}
+  .seg button[aria-selected="true"],.seg button[aria-pressed="true"]{background:#243045;color:var(--bright);}
+  .seg.primary button[aria-selected="true"]{background:var(--accent);color:var(--bg);font-weight:600;}
+  .seg button:disabled{color:#4c5668;cursor:not-allowed;}
+  .seg.sm button{padding:5px 10px;font-size:12px;}
+  .actions{margin-left:auto;display:flex;align-items:center;gap:8px;}
+  .btn{border:1px solid #2a3547;background:transparent;color:var(--text);border-radius:7px;padding:8px 14px;font-size:13px;}
+  .btn:hover:not(:disabled){border-color:var(--accent);color:var(--bright);}
+  .btn:disabled{color:#4c5668;cursor:not-allowed;}
+  .btn[aria-pressed="true"]{border-color:var(--teal);color:var(--teal);}
+  .icon{width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--muted);}
+  .primarybtn{border:0;background:var(--accent);color:var(--bg);font-weight:600;border-radius:7px;padding:9px 18px;font-size:13px;min-width:96px;}
+  .primarybtn:hover{background:var(--accent-hi);}
+  .primarybtn.running{background:transparent;color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
+  .menu{position:relative;}
+  .menu summary{list-style:none;}
+  .menu summary::-webkit-details-marker{display:none;}
+  .menu .pop{position:absolute;right:0;top:42px;z-index:20;background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px;display:flex;flex-direction:column;min-width:190px;box-shadow:0 10px 30px rgba(0,0,0,.45);}
+  .menu .pop button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:6px;color:var(--text);}
+  .menu .pop button:hover{background:var(--well);}
+
+  /* ---------- control strip ---------- */
+  .strip{display:flex;align-items:flex-start;gap:36px;padding:14px 20px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .cblock{width:520px;max-width:100%;display:flex;flex-direction:column;gap:6px;}
+  .crow{display:flex;align-items:center;gap:8px;}
+  .label{font-size:12px;color:var(--dim);}
+  #cNum{width:104px;background:transparent;border:1px solid transparent;border-radius:6px;font-family:var(--mono);font-size:22px;font-weight:500;color:var(--bright);padding:0 4px;}
+  #cNum:hover,#cNum:focus{border-color:var(--line2);background:var(--well);}
+  .step{width:26px;height:26px;border-radius:6px;border:1px solid #2a3547;background:transparent;color:var(--muted);font-size:15px;line-height:1;}
+  .step:hover{border-color:var(--accent);color:var(--bright);}
+  .chip{margin-left:auto;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(94,224,200,.1);color:var(--teal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;}
+  input[type=range]{width:100%;margin:0;accent-color:var(--accent);height:18px;}
+  .marks{position:relative;height:15px;font-family:var(--mono);font-size:11px;color:var(--dim);}
+  .mark{position:absolute;white-space:nowrap;line-height:1;}
+  .mark::before{content:"";display:block;width:1px;height:4px;background:#3a4558;margin-bottom:2px;}
+  .mark.r{transform:translateX(-100%);text-align:right;} .mark.r::before{margin-left:auto;}
+  .mark.c{transform:translateX(-50%);text-align:center;} .mark.c::before{margin:0 auto 2px;}
+  .mark.new{color:#9fb0c8;} .mark.full{color:#efe9d8;} .mark.perigee{color:var(--teal);}
+  .eblock{display:flex;flex-direction:column;gap:5px;width:360px;max-width:100%;}
+  .prow{display:flex;flex-direction:column;gap:4px;margin-top:4px;}
+  .pv{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--bright);}
+  #epochText{font-size:13px;color:var(--bright);}
+  .erow>*{white-space:nowrap;}
+  #phaseText{margin-left:auto;}
+  .linkbtn{align-self:flex-start;background:none;border:0;padding:2px 0;color:var(--accent);font-size:12px;}
+  .linkbtn:hover{color:var(--accent-hi);}
+  .tools{position:absolute;top:8px;right:44px;z-index:4;background:rgba(18,25,37,.9);}
+  .eblock.dim{opacity:.5;}
+  .erow{display:flex;align-items:center;gap:10px;}
+  #epochIn{color-scheme:dark;font-family:var(--mono);}
+  #phaseText{font-family:var(--mono);font-size:12px;color:var(--dim);}
+  .sblock{display:flex;flex-direction:column;gap:6px;margin-left:auto;}
+
+  /* ---------- body ---------- */
+  .body{display:grid;grid-template-columns:240px minmax(0,1fr) 420px;min-height:0;}
+  aside.rail{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;}
+  .rail-scroll{overflow-y:auto;flex:1;min-height:0;}
+  details.acc{border-bottom:1px solid var(--line);}
+  details.acc>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;cursor:pointer;color:var(--text);}
+  details.acc>summary::-webkit-details-marker{display:none;}
+  details.acc>summary .val{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;}
+  details.acc>summary::after{content:"›";color:var(--dim);font-size:15px;transition:transform .15s;}
+  details.acc[open]>summary::after{transform:rotate(90deg);}
+  details.acc[open]>summary{color:var(--bright);font-weight:600;}
+  details.acc[open]>summary .val{display:none;}
+  .acc-body{padding:0 16px 14px;display:flex;flex-direction:column;gap:10px;}
+  .radio{display:flex;align-items:center;gap:8px;color:var(--muted);cursor:pointer;}
+  .radio input{accent-color:var(--accent);margin:0;}
+  .radio:has(input:checked){color:var(--bright);}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dim);}
+  .field select,.field input,.inp{background:var(--well);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:5px 7px;font-size:13px;width:100%;}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .boxin{font-family:var(--mono);font-size:12px;}
+  .hint{font-size:11px;color:var(--dim);line-height:1.5;}
+  .hint b{color:var(--text);font-weight:500;}
+  .sw{display:inline-block;width:12px;height:9px;flex:none;border:1px solid var(--line2);}
+  .legend li{display:flex;gap:8px;align-items:center;margin-bottom:5px;}
+  .legend{list-style:none;font-size:12px;color:var(--muted);}
+  kbd{border:1px solid var(--line2);border-radius:3px;padding:0 4px;font-family:var(--mono);font-size:10px;color:var(--text);}
+  .status{padding:12px 16px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:7px;}
+  #prog{height:2px;background:#1d2635;border-radius:2px;overflow:hidden;}
+  #progfill{height:100%;width:0%;background:var(--accent);transition:width .12s linear;}
+  #stats{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.6;min-height:34px;}
+  #stats b{color:var(--text);font-weight:500;}
+
+  main.sec{min-width:0;min-height:0;padding:14px 18px 12px;display:flex;flex-direction:column;gap:8px;}
+  .phead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+  .phead h1,.phead h2{font-size:15px;font-weight:600;color:var(--bright);}
+  .sub{color:var(--dim);}
+  .note{font-size:12px;color:var(--warn);}
+  .chips{margin-left:auto;display:flex;gap:14px;font-size:12px;color:var(--dim);flex-wrap:wrap;}
+  .chips span{display:flex;align-items:center;gap:6px;}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+  .plot{position:relative;flex:1;min-height:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);}
+  .plot canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  #secUi{cursor:crosshair;} #trajPath{cursor:grab;}
+  .glc{z-index:1;background:var(--bg);} .glov{z-index:2;pointer-events:none;}
+  #secGl,#trajGl{cursor:grab;}
+  .resetbtn{position:absolute;top:8px;right:8px;z-index:4;width:28px;height:28px;border-radius:6px;border:1px solid var(--line2);background:rgba(15,21,30,.85);color:var(--muted);display:flex;align-items:center;justify-content:center;}
+  .resetbtn:hover{color:var(--bright);border-color:var(--accent);}
+  .readout{position:absolute;right:10px;bottom:10px;z-index:3;font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--text);background:rgba(11,15,21,.88);padding:4px 8px;border:1px solid var(--line2);border-radius:6px;pointer-events:none;white-space:pre;}
+  .readout:empty{display:none;}
+  .foot{font-size:12px;color:var(--dim);}
+
+  aside.side{border-left:1px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;}
+  #trajWrap{flex:1 1 auto;min-height:280px;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;}
+  .stats6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;}
+  .stat{display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .stat .k{font-size:11px;color:var(--dim);}
+  .stat .v{font-family:var(--mono);font-size:14px;color:var(--bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #trajInfo{font-size:12px;color:var(--dim);line-height:1.5;}
+  #anaPanel{border-color:rgba(94,224,200,.35);display:flex;flex-direction:column;gap:8px;}
+  .anaHead{display:flex;align-items:center;gap:8px;}
+  .anaHead b{font-weight:600;color:var(--bright);}
+  #anaCtl{margin-left:auto;font-family:var(--mono);color:var(--dim);}
+  #anaClose{width:24px;height:24px;border-radius:6px;border:1px solid var(--line2);background:none;color:var(--dim);}
+  #anaSummary{font-size:12px;line-height:1.6;color:var(--muted);}
+  #anaSummary .ok{color:var(--good);} #anaSummary .warn{color:var(--warn);} #anaSummary .bad{color:var(--bad);}
+  #anaSummary .k{color:var(--dim);}
+  #anaSummary .m{font-family:var(--mono);color:var(--bright);}
+
+  @media (max-width:1280px){ .body{grid-template-columns:220px minmax(0,1fr) 360px;} .cblock{width:440px;} .seg.primary button{padding:6px 9px;} }
+  @media (max-width:980px){
+    body{overflow:auto;} #app{height:auto;min-height:100vh;}
+    .body{grid-template-columns:1fr;}
+    aside.rail{border-right:0;border-bottom:1px solid var(--line);}
+    main.sec{height:80vh;} aside.side{border-left:0;border-top:1px solid var(--line);} #trajWrap{height:60vh;flex:none;}
+    .sblock{margin-left:0;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><ellipse cx="11" cy="11" rx="9.5" ry="5" fill="none" stroke="#e3a04f" stroke-width="1.4" transform="rotate(-25 11 11)"/><circle cx="11" cy="11" r="2.6" fill="#5b8def"/><circle cx="19" cy="7.3" r="1.5" fill="#c9ced8"/></svg>
+      Cislunar Section Explorer
+    </div>
+    <nav class="seg primary" role="tablist" aria-label="Dynamical model" id="modelTabs"></nav>
+    <div class="actions">
+      <button class="btn" id="btnPeriodic" aria-pressed="false">Periodic orbit</button>
+      <button class="btn icon" id="linkBtn" title="Copy a link that restores these settings" aria-label="Copy link">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.6 2.6 0 013.7 3.7L10.7 8.2M9 11.5l-1.2 1.2a2.6 2.6 0 01-3.7-3.7L5.3 7.8"/></svg></button>
+      <details class="menu" id="exportMenu">
+        <summary class="btn icon" title="Export" aria-label="Export">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.5v8M4.8 7.5L8 10.7l3.2-3.2M3 13.5h10"/></svg></summary>
+        <div class="pop">
+          <button id="pngBtn">Section image (PNG)</button>
+          <button id="csvBtn">Section points (CSV)</button>
+        </div>
+      </details>
+      <button class="primarybtn" id="runBtn">Compute</button>
+    </div>
+  </header>
+
+  <section class="strip" aria-label="Primary controls">
+    <div class="cblock">
+      <div class="crow">
+        <label class="label" for="cNum">Jacobi constant C</label>
+        <button class="step" id="cMinus" title="C − 0.001  ([ key, Shift for 0.01)" aria-label="Decrease C">−</button>
+        <input id="cNum" type="number" step="0.0005" min="2.9" max="3.4" aria-label="Jacobi constant value">
+        <button class="step" id="cPlus" title="C + 0.001  (] key, Shift for 0.01)" aria-label="Increase C">+</button>
+        <span class="chip" id="cRegion"></span>
+      </div>
+      <input type="range" id="cSlider" min="2.90" max="3.40" step="0.0005" value="3.15" aria-label="Jacobi constant slider">
+      <div class="marks" id="cMarks"></div>
+    </div>
+    <div class="eblock" id="epochGrp">
+      <div class="erow">
+        <span class="label" id="epochModelNote">Epoch</span>
+        <span class="mono" id="epochText"></span>
+        <svg id="moonGlyph" width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"></svg>
+        <span id="phaseText"></span>
+      </div>
+      <input type="range" id="epochCoarse" min="0" max="4383" step="1" aria-label="Epoch date, 2024 to 2035">
+      <div class="marks" id="yearMarks"></div>
+      <div class="prow" id="phaseRow" hidden>
+        <div class="crow"><span class="label">Moon phase</span><span class="pv" id="phaseVal"></span></div>
+        <input type="range" id="phaseSlider" min="0" max="359" step="1" aria-label="Moon phase: new, first quarter, full, last quarter">
+        <div class="marks"><div class="mark" style="left:0">New</div><div class="mark c" style="left:25%">1st qtr</div><div class="mark c" style="left:50%">Full</div><div class="mark c" style="left:75%">3rd qtr</div><div class="mark r" style="left:100%">New</div></div>
+      </div>
+      <div class="prow" id="orbitRow" hidden>
+        <div class="crow"><span class="label">Moon in its orbit · true anomaly f₀</span><span class="pv" id="f0Val"></span></div>
+        <input type="range" id="f0Slider" min="0" max="359" step="1" aria-label="Moon true anomaly: position between perigee and apogee">
+        <div class="marks"><div class="mark" style="left:0">Perigee</div><div class="mark c" style="left:50%">Apogee</div><div class="mark r" style="left:100%">Perigee</div></div>
+      </div>
+      <button class="linkbtn" id="syncDate" hidden>↺ Use the phases of this date</button>
+    </div>
+    <div class="sblock">
+      <span class="label">Section</span>
+      <div class="seg sm" id="secSeg" role="group" aria-label="Section type">
+        <button data-v="y0">y = 0</button>
+        <button data-v="peri">Perilune</button>
+        <button data-v="apo">Apolune</button>
+        <button data-v="strobo">Stroboscopic</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="body">
+    <aside class="rail" aria-label="Settings">
+      <div class="rail-scroll">
+        <details class="acc" open>
+          <summary>Colour by <span class="val" id="cbVal"></span></summary>
+          <div class="acc-body">
+            <div id="colorBy" role="radiogroup" aria-label="Colour points by" style="display:flex;flex-direction:column;gap:8px"></div>
+            <div id="indGrp" hidden>
+              <label class="field">Indicator horizon
+                <select id="indDays"><option value="30">30 days</option><option value="90">90 days</option><option value="180" selected>180 days</option><option value="365">1 year</option></select></label>
+              <p class="hint" style="margin-top:6px">Variational equations over a fixed horizon; grey = impact or escape before it.</p>
+            </div>
+          </div>
+        </details>
+        <details class="acc" open>
+          <summary>Initial conditions <span class="val" id="icVal"></span></summary>
+          <div class="acc-body">
+            <div class="grid2">
+              <label class="field">Grid<select id="icGrid"><option value="10">10 × 10</option><option value="20" selected>20 × 20</option><option value="35">35 × 35</option><option value="50">50 × 50</option></select></label>
+              <label class="field">Returns<select id="nCross"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option><option value="200">200</option></select></label>
+            </div>
+            <div class="grid2">
+              <input type="number" class="inp boxin" id="bx0" step="0.01" aria-label="x min" title="x min">
+              <input type="number" class="inp boxin" id="bx1" step="0.01" aria-label="x max" title="x max">
+              <input type="number" class="inp boxin" id="bv0" step="0.05" aria-label="ẋ min" title="ẋ min">
+              <input type="number" class="inp boxin" id="bv1" step="0.05" aria-label="ẋ max" title="ẋ max">
+            </div>
+            <p class="hint">Box in (x, ẋ) at y = 0 — top row x, bottom row ẋ. Drag on the section to redraw it.</p>
+          </div>
+        </details>
+        <details class="acc" id="epochAcc">
+          <summary>Epoch <span class="val" id="epochVal"></span></summary>
+          <div class="acc-body">
+            <label class="field">Exact date and time (UTC)
+              <input type="datetime-local" id="epochIn" step="3600"></label>
+            <label class="field" style="margin-top:4px">Fine adjust, ±29.5 days
+              <input type="range" id="epochFine" min="-708" max="708" step="1" value="0"></label>
+            <div class="marks" id="lunarMarks"></div>
+            <p class="hint">● new moon · ○ full moon · P perigee</p>
+            <div class="crow">
+              <button class="btn" id="sweepBtn" style="flex:1;padding:6px 10px">▶ Sweep epoch</button>
+              <select id="sweepStep" class="inp" style="width:auto" aria-label="Sweep step"><option value="6">6 h</option><option value="24" selected>1 d</option><option value="72">3 d</option></select>
+            </div>
+            <p class="hint" id="epochHint"></p>
+          </div>
+        </details>
+        <details class="acc">
+          <summary>State space <span class="val" id="dimVal">planar</span></summary>
+          <div class="acc-body">
+            <div class="seg sm" role="group" aria-label="State space">
+              <button id="dimPlanar" aria-pressed="true" style="flex:1">Planar</button>
+              <button id="dimSpatial" aria-pressed="false" style="flex:1">Spatial 3D</button>
+            </div>
+            <div class="grid2" id="zGrp" hidden>
+              <label class="field">z₀<input type="number" id="z0In" value="0.02" step="0.01"></label>
+              <label class="field">ż₀<input type="number" id="vz0In" value="0" step="0.01"></label>
+            </div>
+          </div>
+        </details>
+        <details class="acc">
+          <summary>Model switch keeps <span class="val" id="pinVal">physical</span></summary>
+          <div class="acc-body">
+            <div class="seg sm" role="group" aria-label="On model switch keep">
+              <button id="pinPhys" aria-pressed="true" style="flex:1" title="Same position and velocity in space">Physical state</button>
+              <button id="pinNorm" aria-pressed="false" style="flex:1" title="Same normalized rotating-frame state, scaled to each model's Earth–Moon distance">Normalized</button>
+            </div>
+            <p class="hint">How your selected trajectory carries over when you switch model tabs.</p>
+          </div>
+        </details>
+        <details class="acc">
+          <summary>Presets <span class="val"></span></summary>
+          <div class="acc-body">
+            <select id="preset" class="inp" aria-label="Presets"><option value="">Choose a region…</option></select>
+          </div>
+        </details>
+        <details class="acc">
+          <summary>Legend &amp; shortcuts <span class="val"></span></summary>
+          <div class="acc-body">
+            <ul class="legend">
+              <li><span class="sw" style="background:#141b26"></span>Forbidden at this C</li>
+              <li><span class="sw" style="border:1px dashed var(--accent)"></span>Initial-condition box</li>
+              <li><span class="dot" style="background:var(--sel)"></span>Selected trajectory and its returns</li>
+              <li><span class="dot" style="background:var(--good)"></span>Start point</li>
+              <li><span class="dot" style="background:var(--teal)"></span>Periodic orbit and fixed points</li>
+            </ul>
+            <p class="hint">Section: drag = IC box, <kbd>Shift</kbd>-drag = pan, scroll = zoom, double-click = reset, click = trace. <kbd>[</kbd> <kbd>]</kbd> change C (with <kbd>Shift</kbd> ×10). <kbd>Esc</kbd> clears the selection.</p>
+          </div>
+        </details>
+      </div>
+      <div class="status">
+        <div id="prog"><div id="progfill"></div></div>
+        <div id="stats" role="status" aria-live="polite"></div>
+      </div>
+    </aside>
+
+    <main class="sec">
+      <div class="phead">
+        <h1 id="secH">Poincaré section</h1><span class="sub" id="secSub"></span>
+        <div class="chips">
+          <span><span class="sw" style="background:#141b26"></span>forbidden</span>
+          <span><span class="sw" style="border:1px dashed var(--accent)"></span>IC box</span>
+          <span><span class="dot" style="background:var(--sel)"></span>selected</span>
+          <span><span class="dot" style="background:var(--teal)"></span>periodic orbit</span>
+        </div>
+      </div>
+      <div class="note" id="secNote" hidden></div>
+      <div class="plot" id="secCell">
+        <canvas id="secBg"></canvas>
+        <canvas id="secPts"></canvas>
+        <canvas id="secUi" tabindex="0" aria-label="Poincaré section. Click a point to trace its trajectory."></canvas>
+        <canvas id="secGl" class="glc" hidden></canvas>
+        <canvas id="secGlOv" class="glov" hidden></canvas>
+        <div class="seg sm tools" id="toolSeg" role="group" aria-label="Section drag tool">
+          <button data-tool="box" aria-pressed="true" title="Drag to set the initial-condition box">Select box</button>
+          <button data-tool="pan" aria-pressed="false" title="Drag to pan (or hold Shift)">Pan</button>
+        </div>
+        <button class="resetbtn" id="secReset" title="Reset view" aria-label="Reset section view">⟲</button>
+        <div class="readout" id="secRead"></div>
+      </div>
+      <div class="foot" id="secHint"></div>
+    </main>
+
+    <aside class="side" aria-label="Selected trajectory">
+      <div class="phead">
+        <h2>Trajectory</h2><span class="sub" id="trajTitle"></span>
+        <div class="seg sm" role="group" aria-label="Trajectory frame" style="margin-left:auto">
+          <button id="frameRot" aria-pressed="true">Rotating</button>
+          <button id="frameInert" aria-pressed="false" title="Geocentric inertial, x along the Earth–Moon line at the epoch">Inertial</button>
+        </div>
+      </div>
+      <div class="plot" id="trajWrap">
+        <canvas id="trajBg"></canvas>
+        <canvas id="trajPath" aria-label="Selected trajectory"></canvas>
+        <canvas id="trajGl" class="glc" hidden></canvas>
+        <canvas id="trajGlOv" class="glov" hidden></canvas>
+        <button class="resetbtn" id="trajReset" title="Reset view" aria-label="Reset trajectory view">⟲</button>
+        <div class="readout" id="trajRead"></div>
+      </div>
+      <div class="card">
+        <div class="stats6" id="selCard" hidden></div>
+        <p id="trajInfo">Click a point on the section to trace its trajectory.</p>
+      </div>
+      <section class="card" id="anaPanel" hidden aria-label="Periodic orbit">
+        <div class="anaHead"><span class="dot" style="background:var(--teal)"></span><b id="anaTitle">Periodic orbit</b><span id="anaCtl"></span><button id="anaClose" aria-label="Close periodic orbit">×</button></div>
+        <div id="anaSummary" role="status" aria-live="polite"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script type="text/plain" id="physics-src">
+"use strict";
+/* =====================================================================
+   Cislunar Section Explorer — physics engine (single source).
+   Runs in the page (for ZVC shading, L-points, epoch phases) and in
+   background workers (all propagation). Nothing here touches the DOM.
+   ===================================================================== */
+
+/* ---------- constants: DE440 GMs, Kepler-consistent nondimensional units ---------- */
+const D2R=Math.PI/180, TWO_PI=2*Math.PI;
+const GM_E=398600.435507, GM_M=4902.800118, GM_S=132712440041.279;   // km^3/s^2
+const GM_EM=GM_E+GM_M;
+const LU=384747.962;                    // km. With n = sidereal mean motion, G(M_E+M_M)=1 exactly
+const TU=Math.sqrt(LU*LU*LU/GM_EM);     // s per nondimensional time unit (≈ 4.343 d)
+const VU=LU/TU;                         // km/s per nondimensional velocity unit
+const DAYS=TU/86400;                    // days per nondimensional time unit
+const MU=GM_M/GM_EM;                    // Earth–Moon mass ratio
+const MS=GM_S/GM_EM;                    // Sun mass in (Earth+Moon) units
+const AS=149597870.7/LU;                // Sun distance in EM units (≈ 388.81)
+const NS=Math.sqrt((1+MS)/(AS*AS*AS));  // Sun mean motion about EM barycenter
+const WS=NS-1;                          // Sun angular rate in the EM rotating frame (≈ −0.9252)
+const KH=MS/(AS*AS*AS);                 // Hill tide strength
+const E_MOON=0.0549006;                 // lunar eccentricity (ER3BP, QHR4BP)
+const R_EARTH=6378.137/LU, R_MOON=1737.4/LU;
+const DT_TT=69.2/86400;                 // TT − UTC [days]
+const HFEM_HORIZON=400;                 // nd time (~4.75 yr) maximum HFEM propagation
+
+/* ---------- Kepler (n = 1 units): time from periapsis ↔ true anomaly ---------- */
+function kepT(f){                        // mean anomaly, continuous across revolutions
+  const rev=Math.floor((f+Math.PI)/TWO_PI), fp=f-rev*TWO_PI;
+  const E=2*Math.atan2(Math.sqrt(1-E_MOON)*Math.sin(fp/2),Math.sqrt(1+E_MOON)*Math.cos(fp/2));
+  const Ec=E+rev*TWO_PI;
+  return Ec-E_MOON*Math.sin(Ec);
+}
+function anomaly(M){                     // true anomaly, continuous
+  let E=M;
+  for(let i=0;i<30;i++){ const d=(E-E_MOON*Math.sin(E)-M)/(1-E_MOON*Math.cos(E)); E-=d; if(Math.abs(d)<1e-15) break; }
+  const rev=Math.floor((E+Math.PI)/TWO_PI), e=E-rev*TWO_PI;
+  return 2*Math.atan2(Math.sqrt(1+E_MOON)*Math.sin(e/2),Math.sqrt(1-E_MOON)*Math.cos(e/2))+rev*TWO_PI;
+}
+
+/* ---------- CR3BP potential, Jacobi, Lagrange points ---------- */
+function omega(x,y){ return 0.5*(x*x+y*y)+(1-MU)/Math.hypot(x+MU,y)+MU/Math.hypot(x-1+MU,y); }
+function omega3(x,y,z){ return 0.5*(x*x+y*y)+(1-MU)/Math.hypot(x+MU,y,z)+MU/Math.hypot(x-1+MU,y,z); }
+function jacobi3(s){ return 2*omega3(s[0],s[1],s[2])-s[3]*s[3]-s[4]*s[4]-s[5]*s[5]; }
+function collinear(x0){
+  let x=x0;
+  for(let i=0;i<100;i++){
+    const d1=x+MU,d2=x-1+MU;
+    const g=x-(1-MU)*d1/Math.abs(d1)**3-MU*d2/Math.abs(d2)**3;
+    const gp=1+2*(1-MU)/Math.abs(d1)**3+2*MU/Math.abs(d2)**3;
+    const nx=x-g/gp; if(Math.abs(nx-x)<1e-15){x=nx;break;} x=nx;
+  }
+  return x;
+}
+const L1x=collinear(0.85), L2x=collinear(1.15), L3x=collinear(-1.0);
+const CL1=2*omega(L1x,0), CL2=2*omega(L2x,0), CL3=2*omega(L3x,0), CL45=2*omega(0.5-MU,Math.sqrt(3)/2);
+
+/* ---------- gravity helpers: gradient + Hessian of point masses ---------- */
+// adds −gm·d/|d|³ to a[0..2] and gm(3ddᵀ/r⁵ − I/r³) to J (row-major 3×3) when J is given
+function pointMass(gm,dx,dy,dz,a,J){
+  const r2=dx*dx+dy*dy+dz*dz, r=Math.sqrt(r2), c=gm/(r2*r);
+  a[0]-=c*dx; a[1]-=c*dy; a[2]-=c*dz;
+  if(J){
+    const b=3*c/r2;
+    J[0]+=b*dx*dx-c; J[1]+=b*dx*dy;   J[2]+=b*dx*dz;
+    J[3]+=b*dy*dx;   J[4]+=b*dy*dy-c; J[5]+=b*dy*dz;
+    J[6]+=b*dz*dx;   J[7]+=b*dz*dy;   J[8]+=b*dz*dz-c;
+  }
+}
+// primaries (Earth at −μ, Moon at 1−μ) in the rotating frame
+function primaries(s,a,J){
+  a[0]=a[1]=a[2]=0; if(J) J.fill(0);
+  pointMass(1-MU,s[0]+MU,s[1],s[2],a,J);
+  pointMass(MU,s[0]-1+MU,s[1],s[2],a,J);
+}
+// tide K(3(r·ŝ)ŝ − r) with ŝ=(c,sn,0); adds to a and J
+function solarTide(K,c,sn,s,a,J){
+  const pr=s[0]*c+s[1]*sn;
+  a[0]+=K*(3*pr*c-s[0]); a[1]+=K*(3*pr*sn-s[1]); a[2]-=K*s[2];
+  if(J){ J[0]+=K*(3*c*c-1); J[1]+=3*K*c*sn; J[3]+=3*K*c*sn; J[4]+=K*(3*sn*sn-1); J[8]-=K; }
+}
+const _a=new Float64Array(3), _Jt=new Float64Array(9);
+
+/* =====================================================================
+   Models. Native state s=[x,y,z,u,v,w]; independent variable τ.
+   Analytic models: rotating (pulsating for ER3BP/QHR4BP) EM frame,
+   barycentric, Earth at −μ, Moon at 1−μ; τ = f − f₀ for eccentric
+   models (u = dx/df), τ = t otherwise.
+   HFEM: geocentric inertial ecliptic-of-date, τ = t.
+   deriv(ctx,τ,s,d,J): d = ds/dτ; J (optional) = ∂(acceleration)/∂position.
+   Rotating models also carry Coriolis coupling ∂a/∂v = [[0,2,0],[−2,0,0],[0,0,0]].
+   ===================================================================== */
+const MODELS={
+  cr3bp:{key:'cr3bp',label:'CR3BP',ecc:false,cor:true,period:null,
+    desc:'Circular restricted 3-body: Earth and Moon on circular orbits. Autonomous; the Jacobi constant is exactly conserved and the section is a true Poincaré map.',
+    deriv(ctx,t,s,d,J){
+      primaries(s,_a,J);
+      d[0]=s[3]; d[1]=s[4]; d[2]=s[5];
+      d[3]= 2*s[4]+s[0]+_a[0]; d[4]=-2*s[3]+s[1]+_a[1]; d[5]=_a[2];
+      if(J){ J[0]+=1; J[4]+=1; }
+    }},
+  er3bp:{key:'er3bp',label:'ER3BP',ecc:true,cor:true,period:TWO_PI,
+    desc:'Elliptic restricted 3-body: Moon orbit eccentricity e = 0.0549 in a pulsating frame, independent variable = true anomaly. Periodic (2π), so a stroboscopic map is exact.',
+    deriv(ctx,t,s,d,J){
+      primaries(s,_a,J);
+      const k=E_MOON*Math.cos(ctx.f0+t), q=1/(1+k);
+      d[0]=s[3]; d[1]=s[4]; d[2]=s[5];
+      d[3]= 2*s[4]+q*(s[0]+_a[0]); d[4]=-2*s[3]+q*(s[1]+_a[1]); d[5]=q*(_a[2]-k*s[2]);
+      if(J){ for(let i=0;i<9;i++) J[i]*=q; J[0]+=q; J[4]+=q; J[8]-=q*k; }
+    }},
+  bcr4bp:{key:'bcr4bp',label:'BCR4BP',ecc:false,cor:true,period:TWO_PI/Math.abs(WS),
+    desc:'Bicircular 4-body: CR3BP plus the Sun as a point mass on a circular orbit about the EM barycenter (not dynamically coherent, but the standard first solar model). Periodic with the synodic month.',
+    deriv(ctx,t,s,d,J){
+      primaries(s,_a,J);
+      const th=ctx.th0+WS*t, xs=AS*Math.cos(th), ys=AS*Math.sin(th), a3=AS*AS*AS;
+      pointMass(MS,s[0]-xs,s[1]-ys,s[2],_a,J);
+      _a[0]-=MS*xs/a3; _a[1]-=MS*ys/a3;                 // indirect term
+      d[0]=s[3]; d[1]=s[4]; d[2]=s[5];
+      d[3]= 2*s[4]+s[0]+_a[0]; d[4]=-2*s[3]+s[1]+_a[1]; d[5]=_a[2];
+      if(J){ J[0]+=1; J[4]+=1; }
+    }},
+  hr4bp:{key:'hr4bp',label:'HR4BP',ecc:false,cor:true,period:TWO_PI/Math.abs(WS),
+    desc:'Hill restricted 4-body: the Sun enters only through its quadrupole tide K(3(r·ŝ)ŝ − r), the limit of the BCR4BP as the Sun recedes. Periodic with the synodic month.',
+    deriv(ctx,t,s,d,J){
+      primaries(s,_a,J);
+      const th=ctx.th0+WS*t;
+      solarTide(KH,Math.cos(th),Math.sin(th),s,_a,J);
+      d[0]=s[3]; d[1]=s[4]; d[2]=s[5];
+      d[3]= 2*s[4]+s[0]+_a[0]; d[4]=-2*s[3]+s[1]+_a[1]; d[5]=_a[2];
+      if(J){ J[0]+=1; J[4]+=1; }
+    }},
+  qhr4bp:{key:'qhr4bp',label:'QHR4BP',ecc:true,cor:true,period:null,
+    desc:'Quasi-periodic Hill 4-body: eccentric Moon (pulsating frame) plus solar tide. Two incommensurate frequencies, so there is no stroboscopic period.',
+    deriv(ctx,t,s,d,J){
+      primaries(s,_a,J);
+      const f=ctx.f0+t, k=E_MOON*Math.cos(f), q=1/(1+k);
+      const r=(1-E_MOON*E_MOON)*q, kt=KH*r*r*r;           // tide ∝ physical size³ in this frame
+      const th=ctx.th0+NS*(kepT(f)-ctx.M0)-t;            // Sun angle relative to the rotating x-axis
+      solarTide(kt,Math.cos(th),Math.sin(th),s,_a,J);
+      d[0]=s[3]; d[1]=s[4]; d[2]=s[5];
+      d[3]= 2*s[4]+q*(s[0]+_a[0]); d[4]=-2*s[3]+q*(s[1]+_a[1]); d[5]=q*(_a[2]-k*s[2]);
+      if(J){ for(let i=0;i<9;i++) J[i]*=q; J[0]+=q; J[4]+=q; J[8]-=q*k; }
+    }},
+  hfem:{key:'hfem',label:'HFEM',ecc:false,cor:false,period:null,ephem:true,
+    desc:'Higher-fidelity ephemeris model: Earth, Moon and Sun point masses from an analytic ephemeris (truncated ELP2000 + Meeus Sun) at the selected date. Sections are taken in the instantaneous EM rotating-pulsating frame.',
+    deriv(ctx,t,s,d,J){
+      ephPos(EPH.moon,t,_rm); ephPos(EPH.sun,t,_rs);
+      _a[0]=_a[1]=_a[2]=0; if(J) J.fill(0);
+      pointMass(1-MU,s[0],s[1],s[2],_a,J);
+      pointMass(MU,s[0]-_rm[0],s[1]-_rm[1],s[2]-_rm[2],_a,J);
+      pointMass(MS,s[0]-_rs[0],s[1]-_rs[1],s[2]-_rs[2],_a,J);
+      const rm3=Math.pow(_rm[0]*_rm[0]+_rm[1]*_rm[1]+_rm[2]*_rm[2],1.5);
+      const rs3=Math.pow(_rs[0]*_rs[0]+_rs[1]*_rs[1]+_rs[2]*_rs[2],1.5);
+      for(let i=0;i<3;i++) _a[i]-=MU*_rm[i]/rm3+MS*_rs[i]/rs3;   // indirect terms (geocentric frame)
+      d[0]=s[3]; d[1]=s[4]; d[2]=s[5]; d[3]=_a[0]; d[4]=_a[1]; d[5]=_a[2];
+    }}
+};
+const MODEL_KEYS=['cr3bp','er3bp','bcr4bp','hr4bp','qhr4bp','hfem'];
+
+/* =====================================================================
+   Analytic ephemeris (Meeus ch.47 truncated ELP2000, ch.25 Sun) with a
+   quintic-Hermite cache: C² interpolation, exact interpolant velocity.
+   ===================================================================== */
+const LR=[[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],
+[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],
+[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],
+[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],
+[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],
+[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],
+[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],
+[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],
+[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403],
+[0,1,-2,0,-2689,-7003],[2,0,-1,2,-2602,0],[2,-1,-2,0,2390,10056],
+[1,0,1,0,-2348,6322],[2,-2,0,0,2236,-9884],[0,1,2,0,-2120,5751],
+[0,2,0,0,-2069,0],[2,-2,-1,0,2048,-4950],[2,0,1,-2,-1773,4130],
+[2,0,0,2,-1595,0],[4,-1,-1,0,1215,-3958],[0,0,2,2,-1110,0],
+[3,0,-1,0,-892,3258],[2,1,1,0,-810,2616],[4,-1,-2,0,759,-1897],
+[0,2,-1,0,-713,-2117],[2,2,-1,0,-700,2354],[2,1,-2,0,691,0],
+[2,-1,0,-2,596,0],[4,0,1,0,549,-1423],[0,0,4,0,537,-1117],
+[4,-1,0,0,520,-1571],[1,0,-2,0,-487,-1739]];
+const BT=[[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],
+[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],
+[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],
+[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],[2,-1,0,1,2211],
+[2,-1,-1,-1,2065],[0,1,-1,-1,-1870],[4,0,-1,-1,1828],[0,1,0,1,-1794],
+[0,0,0,3,-1749],[0,1,-1,1,-1565],[1,0,0,1,-1491],[0,1,1,1,-1475],
+[0,1,1,-1,-1410],[0,1,0,-1,-1344],[1,0,0,-1,-1335],[0,0,3,1,1107],
+[4,0,0,-1,1021],[4,0,-1,1,833]];
+function meanArgs(T){
+  return {
+    Lp:(218.3164477+481267.88123421*T-0.0015786*T*T+T*T*T/538841)*D2R,
+    D:(297.8501921+445267.1114034*T-0.0018819*T*T+T*T*T/545868)*D2R,
+    M:(357.5291092+35999.0502909*T-0.0001536*T*T)*D2R,
+    Mp:(134.9633964+477198.8675055*T+0.0087414*T*T+T*T*T/69699)*D2R,
+    F:(93.2720950+483202.0175233*T-0.0036539*T*T)*D2R };
+}
+function moonEcl(T){                       // geocentric ecliptic of date [km], T in TT centuries
+  const {Lp,D,M,Mp,F}=meanArgs(T);
+  const E=1-0.002516*T-0.0000074*T*T, E2=E*E;
+  let sl=0,sr=0,sb=0;
+  for(const [d,m,mp,f,l,r] of LR){
+    const a=d*D+m*M+mp*Mp+f*F, e=(m===1||m===-1)?E:(m===2||m===-2)?E2:1;
+    sl+=l*e*Math.sin(a); sr+=r*e*Math.cos(a);
+  }
+  for(const [d,m,mp,f,b] of BT){
+    const a=d*D+m*M+mp*Mp+f*F, e=(m===1||m===-1)?E:(m===2||m===-2)?E2:1;
+    sb+=b*e*Math.sin(a);
+  }
+  const A1=(119.75+131.849*T)*D2R, A2=(53.09+479264.290*T)*D2R, A3=(313.45+481266.484*T)*D2R;
+  sl+=3958*Math.sin(A1)+1962*Math.sin(Lp-F)+318*Math.sin(A2);
+  sb+=-2235*Math.sin(Lp)+382*Math.sin(A3)+175*Math.sin(A1-F)+175*Math.sin(A1+F)+127*Math.sin(Lp-Mp)-115*Math.sin(Lp+Mp);
+  const lam=Lp+sl*1e-6*D2R, bet=sb*1e-6*D2R, del=385000.56+sr*1e-3, cb=Math.cos(bet);
+  return [del*cb*Math.cos(lam),del*cb*Math.sin(lam),del*Math.sin(bet)];
+}
+function sunEcl(T){                        // geocentric ecliptic Sun [km]
+  const L0=(280.46646+36000.76983*T+0.0003032*T*T)*D2R;
+  const M=(357.52911+35999.05029*T-0.0001537*T*T)*D2R;
+  const e=0.016708634-0.000042037*T-0.0000001267*T*T;
+  const C=((1.914602-0.004817*T-0.000014*T*T)*Math.sin(M)+(0.019993-0.000101*T)*Math.sin(2*M)+0.000289*Math.sin(3*M))*D2R;
+  const lam=L0+C, nu=M+C, R=1.000001018*(1-e*e)/(1+e*Math.cos(nu))*1.495978707e8;
+  return [R*Math.cos(lam),R*Math.sin(lam),0];
+}
+const jdFromMs=ms=>ms/86400000+2440587.5;
+const msFromJd=jd=>(jd-2440587.5)*86400000;
+const centuries=jd=>(jd+DT_TT-2451545)/36525;
+
+const EPH={key:'',t0:0,dt:7200/TU,n:0,moon:null,sun:null};
+function buildEphem(jd0,span){
+  const key=jd0+'|'+span; if(EPH.key===key) return;
+  const pad=1, n=Math.ceil((span+2*pad)/EPH.dt)+3;
+  const T0=centuries(jd0), cpn=TU/86400/36525, dl=300/TU;      // centuries per nd; ±300 s stencil
+  EPH.key=key; EPH.t0=-pad; EPH.n=n;
+  EPH.moon=new Float64Array(n*9); EPH.sun=new Float64Array(n*9);
+  for(let i=0;i<n;i++){
+    const t=EPH.t0+i*EPH.dt;
+    for(const [arr,fn] of [[EPH.moon,moonEcl],[EPH.sun,sunEcl]]){
+      const p=fn(T0+t*cpn), pp=fn(T0+(t+dl)*cpn), pm=fn(T0+(t-dl)*cpn);
+      for(let j=0;j<3;j++){
+        arr[i*9+j]=p[j]/LU;
+        arr[i*9+3+j]=(pp[j]-pm[j])/(2*dl*LU);
+        arr[i*9+6+j]=(pp[j]-2*p[j]+pm[j])/(dl*dl*LU);
+      }
+    }
+  }
+}
+function ephEval(arr,t,pos,vel){
+  let u=(t-EPH.t0)/EPH.dt, i=Math.floor(u);
+  if(i<0)i=0; if(i>EPH.n-2)i=EPH.n-2;
+  const s=u-i, h=EPH.dt, s2=s*s, s3=s2*s, s4=s3*s, s5=s4*s;
+  const h0=1-10*s3+15*s4-6*s5, h1=s-6*s3+8*s4-3*s5, h2=0.5*s2-1.5*s3+1.5*s4-0.5*s5;
+  const h3=0.5*s3-s4+0.5*s5, h4=-4*s3+7*s4-3*s5, h5=10*s3-15*s4+6*s5;
+  const a=i*9, b=a+9;
+  for(let j=0;j<3;j++)
+    pos[j]=h0*arr[a+j]+h*h1*arr[a+3+j]+h*h*h2*arr[a+6+j]+h*h*h3*arr[b+6+j]+h*h4*arr[b+3+j]+h5*arr[b+j];
+  if(vel){
+    const d0=-30*s2+60*s3-30*s4, d1=1-18*s2+32*s3-15*s4, d2=s-4.5*s2+6*s3-2.5*s4;
+    const d3=1.5*s2-4*s3+2.5*s4, d4=-12*s2+28*s3-15*s4, d5=30*s2-60*s3+30*s4;
+    for(let j=0;j<3;j++)
+      vel[j]=(d0*arr[a+j]+h*d1*arr[a+3+j]+h*h*d2*arr[a+6+j]+h*h*d3*arr[b+6+j]+h*d4*arr[b+3+j]+d5*arr[b+j])/h;
+  }
+}
+const ephPos=(arr,t,out)=>ephEval(arr,t,out,null);
+const _rm=new Float64Array(3), _rs=new Float64Array(3), _vm=new Float64Array(3);
+
+/* instantaneous EM rotating-pulsating frame at nd time t (HFEM) */
+function emFrame(t){
+  const rM=new Float64Array(3), vM=new Float64Array(3);
+  ephEval(EPH.moon,t,rM,vM);
+  return frameFrom(rM,vM);
+}
+function frameFrom(rM,vM){
+  const d=Math.hypot(rM[0],rM[1],rM[2]);
+  const xh=[rM[0]/d,rM[1]/d,rM[2]/d];
+  const h=[rM[1]*vM[2]-rM[2]*vM[1],rM[2]*vM[0]-rM[0]*vM[2],rM[0]*vM[1]-rM[1]*vM[0]];
+  const hn=Math.hypot(h[0],h[1],h[2]);
+  const zh=[h[0]/hn,h[1]/hn,h[2]/hn];
+  const yh=[zh[1]*xh[2]-zh[2]*xh[1],zh[2]*xh[0]-zh[0]*xh[2],zh[0]*xh[1]-zh[1]*xh[0]];
+  return {d,dd:(rM[0]*vM[0]+rM[1]*vM[1]+rM[2]*vM[2])/d,om:hn/(d*d),
+    wv:[h[0]/(d*d),h[1]/(d*d),h[2]/(d*d)],xh,yh,zh,rM,vM};
+}
+/* inertial geocentric → ρ (barycentric-style, Earth −μ, Moon 1−μ; ρ' = dρ/dθ) */
+function inert2rho(F,s,out){
+  const rx=s[0],ry=s[1],rz=s[2];
+  out[0]=(F.xh[0]*rx+F.xh[1]*ry+F.xh[2]*rz)/F.d-MU;
+  out[1]=(F.yh[0]*rx+F.yh[1]*ry+F.yh[2]*rz)/F.d;
+  out[2]=(F.zh[0]*rx+F.zh[1]*ry+F.zh[2]*rz)/F.d;
+  const w=F.wv, q0=s[3]-F.dd*rx/F.d-(w[1]*rz-w[2]*ry), q1=s[4]-F.dd*ry/F.d-(w[2]*rx-w[0]*rz), q2=s[5]-F.dd*rz/F.d-(w[0]*ry-w[1]*rx);
+  const k=F.d*F.om;
+  out[3]=(F.xh[0]*q0+F.xh[1]*q1+F.xh[2]*q2)/k;
+  out[4]=(F.yh[0]*q0+F.yh[1]*q1+F.yh[2]*q2)/k;
+  out[5]=(F.zh[0]*q0+F.zh[1]*q1+F.zh[2]*q2)/k;
+}
+function rho2inert(F,p,out){
+  const bx=p[0]+MU, by=p[1], bz=p[2];
+  const r=[0,1,2].map(i=>F.d*(F.xh[i]*bx+F.yh[i]*by+F.zh[i]*bz));
+  const k=F.d*F.om, w=F.wv;
+  const wxr=[w[1]*r[2]-w[2]*r[1],w[2]*r[0]-w[0]*r[2],w[0]*r[1]-w[1]*r[0]];
+  for(let i=0;i<3;i++){
+    out[i]=r[i];
+    out[3+i]=F.dd*r[i]/F.d+wxr[i]+k*(F.xh[i]*p[3]+F.yh[i]*p[4]+F.zh[i]*p[5]);
+  }
+}
+
+/* =====================================================================
+   Epoch → model phases. One date drives every model.
+   θ₀: Sun direction in the instantaneous EM rotating frame (true geometry).
+   f₀: true anomaly of the Moon's mean Keplerian orbit (mean anomaly M′).
+   ===================================================================== */
+function lunarState(jd){
+  const T=centuries(jd), dT=600/86400/36525;
+  const m=moonEcl(T), mp=moonEcl(T+dT), mm=moonEcl(T-dT), s=sunEcl(T);
+  const v=[0,1,2].map(i=>(mp[i]-mm[i])/1200);
+  const F=frameFrom(m,v);
+  const sx=s[0]*F.xh[0]+s[1]*F.xh[1]+s[2]*F.xh[2], sy=s[0]*F.yh[0]+s[1]*F.yh[1]+s[2]*F.yh[2];
+  let th=Math.atan2(sy,sx)/D2R; if(th<0) th+=360;
+  const sn=Math.hypot(s[0],s[1],s[2]);
+  const cosPsi=(m[0]*s[0]+m[1]*s[1]+m[2]*s[2])/(F.d*sn);
+  const Mp=meanArgs(T).Mp;
+  let f0=anomaly(Mp)/D2R; f0=((f0%360)+360)%360;
+  return {th0:th,f0,dKm:F.d,illum:(1-cosPsi)/2,waxing:th>180,
+          M:((Mp/D2R)%360+360)%360};
+}
+/* new moons, full moons and perigees within [jdA, jdB] (sampled every 2 h, refined) */
+function lunarEvents(jdA,jdB){
+  const out=[], step=2/24;
+  let prev=lunarState(jdA), prevJ=jdA, prev2=null;
+  for(let j=jdA+step;j<=jdB+1e-9;j+=step){
+    const cur=lunarState(j);
+    const wrap=(a)=>((a+540)%360)-180;
+    if(Math.abs(cur.th0-prev.th0)>180) out.push({jd:prevJ+step*wrap(prev.th0)/(wrap(prev.th0)-wrap(cur.th0)),kind:'new'});
+    if((prev.th0-180)*(cur.th0-180)<0 && Math.abs(cur.th0-prev.th0)<180)
+      out.push({jd:prevJ+step*(prev.th0-180)/(prev.th0-cur.th0),kind:'full'});
+    if(prev2 && prev.dKm<prev2.dKm && prev.dKm<cur.dKm) out.push({jd:prevJ,kind:'perigee'});
+    prev2=prev; prev=cur; prevJ=j;
+  }
+  return out;
+}
+
+/* =====================================================================
+   Context, frame conversions, events, guards
+   ===================================================================== */
+function makeCtx(cfg){
+  const m=MODELS[cfg.model];
+  const ctx={m,key:cfg.model,f0:(cfg.f0||0)*D2R,th0:(cfg.th0||0)*D2R,jd:cfg.jd,M0:0};
+  if(m.ecc) ctx.M0=kepT(ctx.f0);
+  if(m.ephem){ buildEphem(cfg.jd,HFEM_HORIZON+20); ctx.F0=emFrame(0); }
+  return ctx;
+}
+/* phase of the analytic frame at τ: frame rotation θ (since epoch), size d, ḋ, ḟ (per unit time) */
+function phase(ctx,t){
+  if(!ctx.m.ecc) return {th:t,d:1,dd:0,rate:1};
+  const f=ctx.f0+t, c=1+E_MOON*Math.cos(f), d=(1-E_MOON*E_MOON)/c;
+  return {th:t,d,dd:E_MOON*Math.sin(f)/Math.sqrt(1-E_MOON*E_MOON),rate:Math.sqrt(1-E_MOON*E_MOON)/(d*d)};
+}
+const timeOf=(ctx,t)=>ctx.m.ecc?kepT(ctx.f0+t)-ctx.M0:t;          // physical nd time since epoch
+const tauAt=(ctx,T)=>ctx.m.ecc?anomaly(ctx.M0+T)-ctx.f0:T;
+function toRot(ctx,t,s,out){
+  if(ctx.m.ephem){ inert2rho(emFrame(t),s,out); return out; }
+  for(let i=0;i<6;i++) out[i]=s[i]; return out;
+}
+function fromRot(ctx,t,p){
+  const out=new Float64Array(6);
+  if(ctx.m.ephem) rho2inert(emFrame(t),p,out); else for(let i=0;i<6;i++) out[i]=p[i];
+  return out;
+}
+/* common comparison frame: geocentric inertial, axes = EM frame at epoch, physical units (LU, LU/TU) */
+function toCommon(ctx,t,s){
+  const out=new Float64Array(6);
+  if(ctx.m.ephem){
+    const F=ctx.F0;
+    for(let i=0;i<2;i++){ const o=i*3;
+      out[o]=F.xh[0]*s[o]+F.xh[1]*s[o+1]+F.xh[2]*s[o+2];
+      out[o+1]=F.yh[0]*s[o]+F.yh[1]*s[o+1]+F.yh[2]*s[o+2];
+      out[o+2]=F.zh[0]*s[o]+F.zh[1]*s[o+1]+F.zh[2]*s[o+2]; }
+    return out;
+  }
+  const p=phase(ctx,t), c=Math.cos(p.th), sn=Math.sin(p.th);
+  const bx=s[0]+MU, by=s[1], bz=s[2];
+  const rx=p.d*(c*bx-sn*by), ry=p.d*(sn*bx+c*by), rz=p.d*bz;
+  const qx=s[3]-by, qy=s[4]+bx, qz=s[5], k=p.d*p.rate;
+  out[0]=rx; out[1]=ry; out[2]=rz;
+  out[3]=k*(c*qx-sn*qy)+p.dd*rx/p.d; out[4]=k*(sn*qx+c*qy)+p.dd*ry/p.d; out[5]=k*qz+p.dd*rz/p.d;
+  return out;
+}
+function fromCommon(ctx,t,cm){
+  const out=new Float64Array(6);
+  if(ctx.m.ephem){
+    const F=ctx.F0;
+    for(let i=0;i<2;i++){ const o=i*3;
+      for(let j=0;j<3;j++) out[o+j]=F.xh[j]*cm[o]+F.yh[j]*cm[o+1]+F.zh[j]*cm[o+2]; }
+    return out;
+  }
+  const p=phase(ctx,t), c=Math.cos(p.th), sn=Math.sin(p.th);
+  const bx=(c*cm[0]+sn*cm[1])/p.d, by=(-sn*cm[0]+c*cm[1])/p.d, bz=cm[2]/p.d, k=p.d*p.rate;
+  const vx=cm[3]-p.dd*cm[0]/p.d, vy=cm[4]-p.dd*cm[1]/p.d, vz=cm[5]-p.dd*cm[2]/p.d;
+  const qx=(c*vx+sn*vy)/k, qy=(-sn*vx+c*vy)/k, qz=vz/k;
+  out[0]=bx-MU; out[1]=by; out[2]=bz; out[3]=qx+by; out[4]=qy-bx; out[5]=qz;
+  return out;
+}
+/* Moon position in the common frame at τ */
+function moonCommon(ctx,t,out){
+  if(ctx.m.ephem){ ephPos(EPH.moon,t,_rm); const F=ctx.F0;
+    out[0]=F.xh[0]*_rm[0]+F.xh[1]*_rm[1]+F.xh[2]*_rm[2];
+    out[1]=F.yh[0]*_rm[0]+F.yh[1]*_rm[1]+F.yh[2]*_rm[2];
+    out[2]=F.zh[0]*_rm[0]+F.zh[1]*_rm[1]+F.zh[2]*_rm[2]; return out; }
+  const p=phase(ctx,t); out[0]=p.d*Math.cos(p.th); out[1]=p.d*Math.sin(p.th); out[2]=0; return out;
+}
+/* event functions; a crossing is recorded when g goes from < 0 to ≥ 0 */
+function eventValue(ctx,kind,t,s){
+  if(kind==='y0'||kind==='yany'){
+    if(!ctx.m.ephem) return s[1];
+    const F=emFrame(t); return (F.yh[0]*s[0]+F.yh[1]*s[1]+F.yh[2]*s[2])/F.d;
+  }
+  let v;                                   // physical range-rate relative to the Moon
+  if(ctx.m.ephem){
+    ephEval(EPH.moon,t,_rm,_vm);
+    v=(s[0]-_rm[0])*(s[3]-_vm[0])+(s[1]-_rm[1])*(s[4]-_vm[1])+(s[2]-_rm[2])*(s[5]-_vm[2]);
+  }else{
+    const p=phase(ctx,t), bx=s[0]-1+MU, by=s[1], bz=s[2];
+    v=p.rate*(bx*s[3]+by*s[4]+bz*s[5])+(p.dd/p.d)*(bx*bx+by*by+bz*bz);
+  }
+  return kind==='apo'?-v:v;
+}
+/* surface impact / escape guard using physical distances */
+function guard(ctx,t,s){
+  for(let i=0;i<6;i++) if(!Number.isFinite(s[i])) return 'Numerical failure';
+  let rE,rM;
+  if(ctx.m.ephem){ ephPos(EPH.moon,t,_rm); rE=Math.hypot(s[0],s[1],s[2]); rM=Math.hypot(s[0]-_rm[0],s[1]-_rm[1],s[2]-_rm[2]); }
+  else{ const d=ctx.m.ecc?phase(ctx,t).d:1; rE=d*Math.hypot(s[0]+MU,s[1],s[2]); rM=d*Math.hypot(s[0]-1+MU,s[1],s[2]); }
+  if(rE<R_EARTH) return 'Earth impact';
+  if(rM<R_MOON) return 'Lunar impact';
+  if(rE>4) return 'Escaped (> 4 EM distances)';
+  return null;
+}
+
+/* =====================================================================
+   Dormand–Prince 5(4) with FSAL and the Hairer 4th-order dense output.
+   ===================================================================== */
+const DP_A=[[],[1/5],[3/40,9/40],[44/45,-56/15,32/9],
+  [19372/6561,-25360/2187,64448/6561,-212/729],
+  [9017/3168,-355/33,46732/5247,49/176,-5103/18656],
+  [35/384,0,500/1113,125/192,-2187/6784,11/84]];
+const DP_C=[0,1/5,3/10,4/5,8/9,1,1];
+const DP_B=[35/384,0,500/1113,125/192,-2187/6784,11/84,0];
+const DP_E=[71/57600,0,-71/16695,71/1920,-17253/339200,22/525,-1/40];
+const DP_D=[-12715105075/11282082432,0,87487479700/32700410799,-10690763975/1880347072,
+  701980252875/199316789632,-1453857185/822651844,69997945/29380423];
+function makeDP(n,f){
+  const k=Array.from({length:7},()=>new Float64Array(n));
+  const y0=new Float64Array(n), y1=new Float64Array(n), tmp=new Float64Array(n);
+  const r2=new Float64Array(n), r3=new Float64Array(n), r4=new Float64Array(n), r5=new Float64Array(n);
+  let hh=0;
+  const o={fsal:false,y1,
+    step(t,y,h,tol,nErr){
+      if(!o.fsal){ f(t,y,k[0]); o.fsal=true; }
+      for(let i=1;i<7;i++){
+        const Ai=DP_A[i];
+        for(let j=0;j<n;j++){ let acc=0; for(let m=0;m<i;m++) acc+=Ai[m]*k[m][j]; tmp[j]=y[j]+h*acc; }
+        f(t+DP_C[i]*h,tmp,k[i]);
+      }
+      let err=0;
+      for(let j=0;j<n;j++){
+        let v=0; for(let m=0;m<6;m++) v+=DP_B[m]*k[m][j];
+        y1[j]=y[j]+h*v;
+        if(j<nErr){
+          let e=0; for(let m=0;m<7;m++) e+=DP_E[m]*k[m][j];
+          const sc=tol+tol*Math.max(Math.abs(y[j]),Math.abs(y1[j]));
+          const q=Math.abs(h*e)/sc; if(!(q<=err)) err=q;         // NaN propagates
+        }
+      }
+      y0.set(y); hh=h;
+      return err;
+    },
+    accept(y){
+      for(let j=0;j<n;j++){
+        const a=y1[j]-y0[j], b=hh*k[0][j]-a;
+        r2[j]=a; r3[j]=b; r4[j]=a-hh*k[6][j]-b;
+        let v=0; for(let m=0;m<7;m++) v+=DP_D[m]*k[m][j]; r5[j]=hh*v;
+      }
+      k[0].set(k[6]); o.fsal=true; y.set(y1);
+    },
+    dense(th,out,nOut){
+      const u=1-th;
+      for(let j=0;j<nOut;j++) out[j]=y0[j]+th*(r2[j]+u*(r3[j]+th*(r4[j]+u*r5[j])));
+    }};
+  return o;
+}
+
+/* augmented right-hand sides: 0 = state, 1 = state + tangent + MEGNO, 2 = state + 6×6 STM */
+function augDeriv(ctx,mode){
+  const m=ctx.m;
+  if(mode===0) return (t,y,d)=>m.deriv(ctx,t,y,d,null);
+  const J=new Float64Array(9), cor=m.cor;
+  if(mode===1) return (t,y,d)=>{
+    m.deriv(ctx,t,y,d,J);
+    const dx=y[6],dy=y[7],dz=y[8],du=y[9],dv=y[10],dw=y[11];
+    d[6]=du; d[7]=dv; d[8]=dw;
+    d[9] =J[0]*dx+J[1]*dy+J[2]*dz+(cor? 2*dv:0);
+    d[10]=J[3]*dx+J[4]*dy+J[5]*dz+(cor?-2*du:0);
+    d[11]=J[6]*dx+J[7]*dy+J[8]*dz;
+    let dd=0,nn=0; for(let i=0;i<6;i++){ dd+=d[6+i]*y[6+i]; nn+=y[6+i]*y[6+i]; }
+    d[12]=t*dd/nn; d[13]=t>1e-12?2*y[12]/t:0;
+  };
+  return (t,y,d)=>{                        // Φ row-major at y[6+6i+j]
+    m.deriv(ctx,t,y,d,J);
+    for(let j=0;j<6;j++){
+      const p0=y[6+j],p1=y[12+j],p2=y[18+j],p3=y[24+j],p4=y[30+j],p5=y[36+j];
+      d[6+j]=p3; d[12+j]=p4; d[18+j]=p5;
+      d[24+j]=J[0]*p0+J[1]*p1+J[2]*p2+(cor? 2*p4:0);
+      d[30+j]=J[3]*p0+J[4]*p1+J[5]*p2+(cor?-2*p3:0);
+      d[36+j]=J[6]*p0+J[7]*p1+J[8]*p2;
+    }
+  };
+}
+
+/* ---------------------------------------------------------------------
+   propagate(ctx, s0, o)
+   o.tEnd (τ), o.event ('y0'|'yany'|'peri'|'apo'|'strobo'|null), o.maxEvents,
+   o.stop(t) extra condition before stopping at maxEvents, o.tangent (0|1|2),
+   o.onEvent(t, state6), o.onStep(tOld, h, dp), o.tol, o.planar.
+   --------------------------------------------------------------------- */
+function propagate(ctx,s0,o){
+  const mode=o.tangent||0, n=mode===0?6:mode===1?14:42;
+  const y=new Float64Array(n); for(let j=0;j<6;j++) y[j]=s0[j];
+  if(mode===1){ const v=o.planar?[1,1,0,1,1,0]:[1,1,1,1,1,1], nv=Math.hypot(...v); for(let j=0;j<6;j++) y[6+j]=v[j]/nv; }
+  if(mode===2) for(let i=0;i<6;i++) y[6+7*i]=1;
+  const dp=makeDP(n,augDeriv(ctx,mode));
+  const tol=o.tol||1e-11, hmax=o.hmax||0.05, nErr=mode===2?n:6, tEnd=o.tEnd;
+  const kind=o.event||null, maxEv=o.maxEvents??Infinity, P=kind==='strobo'?ctx.m.period:0;
+  const st=new Float64Array(n);
+  let t=0,h=o.h0||1e-3,nEv=0,steps=0,lnd=0,nextS=P,reason='Horizon reached';
+  const g0=guard(ctx,0,y); if(g0) return {t:0,y,reason:g0,nEv:0,megno:NaN,lnDelta:NaN};
+  let gPrev=kind&&kind!=='strobo'?eventValue(ctx,kind,0,y):0;
+  while(t<tEnd-1e-13){
+    if(++steps>(o.maxSteps||600000)){ reason='Step limit'; break; }
+    const hs=Math.min(h,tEnd-t,hmax);
+    if(hs<1e-13){ reason='Step underflow'; break; }
+    const err=dp.step(t,y,hs,tol,nErr);
+    if(!(err<=1)){
+      if(!Number.isFinite(err)){ if(hs<1e-11){ reason='Numerical failure'; break; } h=hs*0.1; }
+      else h=hs*Math.max(0.2,0.9*Math.pow(err,-0.2));
+      continue;
+    }
+    const tOld=t; dp.accept(y); t=tOld+hs;
+    h=Math.min(hmax,hs*Math.min(5,0.9*Math.pow(Math.max(err,1e-10),-0.2)));
+    if(o.onStep) o.onStep(tOld,hs,dp);
+    if(kind==='strobo'){
+      while(nextS<=t+1e-12){
+        if(nEv<maxEv){ dp.dense(Math.min(1,(nextS-tOld)/hs),st,6); nEv++; if(o.onEvent) o.onEvent(nextS,st); }
+        nextS+=P;
+      }
+    }else if(kind){
+      const gNow=eventValue(ctx,kind,t,y);
+      const crossed=kind==='yany'?(gPrev!==0&&gPrev*gNow<0):(gPrev<0&&gNow>=0);
+      if(crossed&&nEv<maxEv){
+        let a=0,b=1,ga=gPrev,gb=gNow,side=0,th=0;
+        for(let it=0;it<80;it++){                      // Illinois on the dense interpolant
+          th=(a*gb-b*ga)/(gb-ga);
+          if(!(th>a&&th<b)) th=0.5*(a+b);
+          dp.dense(th,st,6);
+          const g=eventValue(ctx,kind,tOld+th*hs,st);
+          if(Math.abs(g)<1e-15||b-a<1e-14) break;
+          if((g<0)===(ga<0)){ a=th; ga=g; if(side===-1) gb*=0.5; side=-1; }
+          else{ b=th; gb=g; if(side===1) ga*=0.5; side=1; }
+        }
+        dp.dense(th,st,6); nEv++;
+        if(o.onEvent) o.onEvent(tOld+th*hs,st);
+      }
+      gPrev=gNow;
+    }
+    const gd=guard(ctx,t,y); if(gd){ reason=gd; break; }
+    if(nEv>=maxEv&&(!o.stop||o.stop(t))){ reason='Returns reached'; break; }
+    if(mode===1){
+      let nn=0; for(let j=6;j<12;j++) nn+=y[j]*y[j];
+      const nr=Math.sqrt(nn);
+      if(nr>1e6||nr<1e-6){ for(let j=6;j<12;j++) y[j]/=nr; lnd+=Math.log(nr); dp.fsal=false; }
+    }
+  }
+  let megno=NaN, lnDelta=NaN;
+  if(mode===1){ megno=t>0?y[13]/t:NaN; let nn=0; for(let j=6;j<12;j++) nn+=y[j]*y[j]; lnDelta=lnd+0.5*Math.log(nn); }
+  return {t,y,reason,nEv,megno,lnDelta,steps};
+}
+
+/* =====================================================================
+   Jobs (run inside workers)
+   ===================================================================== */
+function sectionKind(cfg,ctx){ return cfg.secMode==='strobo'&&ctx.m.period?'strobo':cfg.secType; }
+function seedRho(c,x,vx){
+  const z=c.dim==='spatial'?c.z0:0, w=c.dim==='spatial'?c.vz0:0;
+  const disc=2*omega3(x,0,z)-vx*vx-w*w-c.C;
+  return disc>1e-12?[x,0,z,vx,Math.sqrt(disc),w]:null;
+}
+function horizonTau(ctx,cfg,kind){
+  if(kind==='strobo') return cfg.nCross*ctx.m.period+1e-9;
+  return ctx.m.ephem?HFEM_HORIZON:800;
+}
+/* initial native state for a pinned selection: same (x, ẋ) anchor in the source context,
+   carried to the current model as the same physical state or the same normalized ρ state */
+function resolveInitial(cfg,req){
+  const ctx=makeCtx(cfg);
+  const rho=seedRho(req.src,req.anchor[0],req.anchor[1]);
+  if(!rho) throw Error('The selected (x, ẋ) is forbidden at this Jacobi constant.');
+  if(req.src.model===cfg.model||req.pin==='normalized') return {ctx,native:fromRot(ctx,0,rho),rho};
+  const sctx=makeCtx(req.src), c0=toCommon(sctx,0,fromRot(sctx,0,rho));
+  if(ctx.m.ephem) makeCtx(cfg);                         // restore ephemeris for target epoch
+  const native=fromCommon(ctx,0,c0);
+  return {ctx,native,rho:Array.from(toRot(ctx,0,native,new Float64Array(6)))};
+}
+
+function sectionJob(cfg,post){
+  const ctx=makeCtx(cfg), kind=sectionKind(cfg,ctx), n=cfg.grid, b=cfg.box;
+  const ics=[], skipped=[];
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+    const x=b.x0+(b.x1-b.x0)*(n===1?0.5:i/(n-1)), vx=b.v0+(b.v1-b.v0)*(n===1?0.5:j/(n-1));
+    const r=seedRho(cfg,x,vx); if(r) ics.push(x,vx,r[4]); else skipped.push(x,vx);
+  }
+  const [part,parts]=cfg.part||[0,1];
+  if(part===0) post({type:'ics',ics:new Float64Array(ics),skipped:new Float64Array(skipped)});
+  const nT=ics.length/3, ind=cfg.colorBy==='megno'||cfg.colorBy==='ftle', H=cfg.indDays/DAYS;
+  const TMAX=horizonTau(ctx,cfg,kind), rr=new Float64Array(6);
+  let buf=[], last=Date.now(), total=0;
+  const flush=(frac)=>{ const a=new Float64Array(buf); post({type:'batch',pts:a,fraction:frac},[a.buffer]); buf=[]; last=Date.now(); };
+  const mine=[]; for(let id=part;id<nT;id+=parts) mine.push(id);
+  for(let q=0;q<mine.length;q++){
+    const id=mine[q];
+    const rho=[ics[3*id],0,cfg.dim==='spatial'?cfg.z0:0,ics[3*id+1],ics[3*id+2],cfg.dim==='spatial'?cfg.vz0:0];
+    const s0=fromRot(ctx,0,rho), start=buf.length;
+    const r=propagate(ctx,s0,{tEnd:ind?Math.max(TMAX,H):TMAX,event:kind,maxEvents:cfg.nCross,tangent:ind?1:0,
+      stop:ind?(t=>t>=H):null,planar:cfg.dim!=='spatial',tol:cfg.tol||1e-10,
+      onEvent:(te,st)=>{
+        toRot(ctx,te,st,rr);
+        const v=(kind==='peri'||kind==='apo')?rr[1]:rr[3];
+        buf.push(rr[0],v,rr[2],rr[5],id,jacobi3(rr)-cfg.C,NaN,NaN);
+      }});
+    if(ind&&r.t>=H-1e-9){
+      const meg=r.megno, ftle=r.lnDelta/Math.max(timeOf(ctx,r.t),1e-12);
+      for(let k=start;k<buf.length;k+=8){ buf[k+6]=meg; buf[k+7]=ftle; }
+    }
+    total+=(buf.length-start)/8;
+    if(Date.now()-last>60) flush((q+1)/mine.length);
+  }
+  flush(1);
+  return {type:'done',nT,total};
+}
+
+function traceJob(cfg,req){
+  const {ctx,native}=resolveInitial(cfg,req);
+  const kind=sectionKind(cfg,ctx), TMAX=horizonTau(ctx,cfg,kind);
+  const rot=[], com=[], moon=[], tt=[], ev=[], rr=new Float64Array(6), mc=new Float64Array(3), st=new Float64Array(6);
+  const push=(t,s)=>{
+    toRot(ctx,t,s,rr); rot.push(rr[0],rr[1],rr[2]);
+    const c=toCommon(ctx,t,s); com.push(c[0],c[1],c[2]);
+    moonCommon(ctx,t,mc); moon.push(mc[0],mc[1],mc[2]);
+    tt.push(timeOf(ctx,t)*DAYS);
+  };
+  push(0,native);
+  const r=propagate(ctx,native,{tEnd:TMAX,event:kind,maxEvents:cfg.nCross,tol:1e-11,
+    onStep:(t0,h,dp)=>{ const ns=h>0.004?4:1; for(let k=1;k<=ns;k++){ dp.dense(k/ns,st,6); push(t0+h*k/ns,st); } },
+    onEvent:(te,s)=>{ toRot(ctx,te,s,rr); ev.push(...rr); }});
+  // decimate long traces to ≤ 30 000 samples
+  let stride=Math.max(1,Math.ceil(tt.length/30000));
+  const pick=(a,w)=>{ if(stride===1) return new Float32Array(a); const o=[]; for(let i=0;i<a.length/w;i+=stride) for(let j=0;j<w;j++) o.push(a[i*w+j]); for(let j=0;j<w;j++) o.push(a[a.length-w+j]); return new Float32Array(o); };
+  const r0=toRot(ctx,0,native,new Float64Array(6));
+  return {type:'trace',rot:pick(rot,3),com:pick(com,3),moon:pick(moon,3),t:pick(tt,1),events:new Float64Array(ev),
+    reason:r.reason,nEv:r.nEv,days:timeOf(ctx,r.t)*DAYS,rho0:Array.from(r0),C0:jacobi3(r0),
+    common0:Array.from(toCommon(ctx,0,native))};
+}
+
+/* Periodic orbits (planar CR3BP): symmetric single shooting, then general Newton fallback;
+   stability from the monodromy matrix (in-plane ν and out-of-plane ν_z). */
+function periodicJob(cfg,req,progress){
+  if(cfg.model!=='cr3bp'||cfg.dim!=='planar') throw Error('Periodic-orbit search needs planar CR3BP.');
+  const ctx=makeCtx(cfg), C=cfg.C, xs=req.anchor[0], vxs=req.anchor[1];
+  const half=(x0,m)=>{
+    const disc=2*omega(x0,0)-C; if(disc<=0) return null;
+    let hit=null;
+    propagate(ctx,[x0,0,0,0,Math.sqrt(disc),0],{tEnd:60,event:'yany',maxEvents:m,tol:1e-12,
+      onEvent:(t,s)=>{ hit={t,s:Array.from(s)}; }});
+    return hit&&{F:hit.s[3],T:2*hit.t};
+  };
+  const found=[];
+  for(let m=1;m<=6;m++){
+    progress&&progress((m-1)/6,'Symmetric shooting · '+m+' half-crossing'+(m>1?'s':''));
+    let xa=xs, xb=xs+1e-4, a=half(xa,m), b=half(xb,m);
+    for(let it=0;it<40&&a&&b;it++){
+      if(Math.abs(b.F)<1e-11){ found.push({x0:xb,T:b.T,m}); break; }
+      let xn=xb-b.F*(xb-xa)/(b.F-a.F);
+      if(!Number.isFinite(xn)) break;
+      if(Math.abs(xn-xb)>0.02) xn=xb+0.02*Math.sign(xn-xb);
+      const c=half(xn,m); if(!c) break;
+      xa=xb; a=b; xb=xn; b=c;
+      if(Math.abs(xb-xs)>0.25) break;
+    }
+  }
+  let best=null;
+  for(const f of found){
+    const disc=2*omega(f.x0,0)-C, s0=[f.x0,0,0,0,Math.sqrt(disc),0];
+    const r=propagate(ctx,s0,{tEnd:f.T,tangent:2,tol:1e-12});
+    const cl=Math.hypot(...[0,1,3,4].map(i=>r.y[i]-s0[i]));
+    if(r.reason!=='Horizon reached'||cl>1e-7) continue;
+    const score=Math.abs(f.x0-xs)+0.004*f.m;               // nearest fixed point, simpler orbits preferred
+    if(!best||score<best.score) best={...f,s0,M:r.y.slice(6),closure:cl,score,symmetric:true};
+  }
+  if(!best) best=generalPeriodic(ctx,C,xs,vxs,progress);
+  if(!best) return {type:'analysis',kind:'periodic',converged:false,
+    message:'No periodic orbit converged near this point. Click closer to the centre of a regular island (MEGNO ≈ 2 colouring helps).'};
+  const M=best.M, idx=[0,1,3,4];
+  let tr=0; for(const i of idx) tr+=M[i*6+i];
+  const nu=(tr-2)/2, nuZ=(M[2*6+2]+M[5*6+5])/2;
+  const lam=Math.abs(nu)>1?Math.abs(nu)+Math.sqrt(nu*nu-1):1;
+  // trace the orbit and collect its section points
+  const rot=[], fp=[], st=new Float64Array(6);
+  propagate(ctx,best.s0,{tEnd:best.T,event:'y0',tol:1e-12,
+    onStep:(t0,h,dp)=>{ for(let k=1;k<=4;k++){ dp.dense(k/4,st,6); rot.push(st[0],st[1],st[2]); } },
+    onEvent:(t,s)=>fp.push(s[0],s[3])});
+  if(!fp.length) fp.push(best.s0[0],best.s0[3]);
+  return {type:'analysis',kind:'periodic',converged:true,symmetric:!!best.symmetric,
+    x0:best.s0[0],vx0:best.s0[3],periodDays:best.T*DAYS,returns:fp.length/2,closure:best.closure,
+    nu,nuZ,lambda:lam,rot:[best.s0[0],best.s0[1],0,...rot],fixed:fp,C};
+}
+function generalPeriodic(ctx,C,xs,vxs,progress){
+  const ret=(q,k)=>{
+    const disc=2*omega(q[0],0)-q[1]*q[1]-C; if(disc<=0) return null;
+    let hit=null;
+    propagate(ctx,[q[0],0,0,q[1],Math.sqrt(disc),0],{tEnd:80,event:'y0',maxEvents:k,tol:1e-12,onEvent:(t,s)=>{hit={t,q:[s[0],s[3]]};}});
+    return hit;
+  };
+  for(const k of [1,2,3]){
+    let q=[xs,vxs];
+    for(let it=0;it<15;it++){
+      progress&&progress(0.9,'General Newton · '+k+'-return · iteration '+(it+1));
+      const p=ret(q,k); if(!p) break;
+      const F=[p.q[0]-q[0],p.q[1]-q[1]], nf=Math.hypot(...F);
+      if(nf<1e-10){
+        const disc=2*omega(q[0],0)-q[1]*q[1]-C, s0=[q[0],0,0,q[1],Math.sqrt(disc),0];
+        const r=propagate(ctx,s0,{tEnd:p.t,tangent:2,tol:1e-12});
+        const cl=Math.hypot(...[0,1,3,4].map(i=>r.y[i]-s0[i]));
+        return cl<1e-7?{x0:q[0],T:p.t,m:k,s0,M:r.y.slice(6),closure:cl,symmetric:false}:null;
+      }
+      const J=[[0,0],[0,0]];
+      for(let j=0;j<2;j++){ const d=1e-6, a=q.slice(), b=q.slice(); a[j]+=d; b[j]-=d;
+        const ra=ret(a,k), rb=ret(b,k); if(!ra||!rb) return null;
+        for(let i=0;i<2;i++) J[i][j]=(ra.q[i]-rb.q[i])/(2*d); }
+      const a=J[0][0]-1,b=J[0][1],c=J[1][0],d=J[1][1]-1,det=a*d-b*c; if(Math.abs(det)<1e-12) break;
+      let dq=[(-d*F[0]+b*F[1])/det,(c*F[0]-a*F[1])/det];
+      const sz=Math.hypot(...dq); if(sz>0.05) dq=dq.map(v=>v*0.05/sz);
+      let ok=false;
+      for(const sc of [1,0.5,0.25,0.125]){ const nq=[q[0]+sc*dq[0],q[1]+sc*dq[1]], r=ret(nq,k);
+        if(r&&Math.hypot(r.q[0]-nq[0],r.q[1]-nq[1])<nf){ q=nq; ok=true; break; } }
+      if(!ok) break;
+    }
+  }
+  return null;
+}
+
+/* ---------- worker entry ---------- */
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+  self.onmessage=({data})=>{
+    try{
+      const prog=(f,text)=>postMessage({type:'progress',fraction:f,text});
+      let res;
+      switch(data.kind){
+        case 'section': res=sectionJob(data.cfg,(m,tr)=>postMessage(m,tr||[])); break;
+        case 'trace': res=traceJob(data.cfg,data.req); break;
+        case 'periodic': res=periodicJob(data.cfg,data.req,prog); break;
+        default: throw Error('Unknown job '+data.kind);
+      }
+      postMessage(res);
+    }catch(e){ postMessage({type:'error',message:e.message||String(e)}); }
+  };
+}
+
+</script>
+<script>
+/* load the shared physics engine into the page (the same source feeds the workers) */
+(()=>{ const el=document.createElement('script'); el.textContent=document.getElementById('physics-src').textContent; document.head.appendChild(el); })();
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   UI layer. All propagation runs in background workers built from the
+   same physics source; this thread only draws and handles input.
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const WORKER_URL=URL.createObjectURL(new Blob([$('physics-src').textContent],{type:'text/javascript'}));
+const NWORK=Math.max(1,Math.min(6,(navigator.hardwareConcurrency||4)-1));
+function spawn(msg,onMsg){
+  const w=new Worker(WORKER_URL);
+  w.onmessage=e=>onMsg(e.data,w);
+  w.onerror=e=>{ e.preventDefault(); onMsg({type:'error',message:e.message||'Background calculation failed'},w); };
+  w.postMessage(msg); return w;
+}
+const EPOCH_NOTES={
+  cr3bp:'CR3BP is autonomous: the epoch does not change its dynamics.',
+  er3bp:'The epoch sets the Moon\'s true anomaly f₀ (mean Keplerian orbit; real perigee also precesses and is perturbed by evection).',
+  bcr4bp:'The epoch sets the Sun angle θ₀ in the rotating frame (θ₀ = 0 at new moon, 180° at full moon).',
+  hr4bp:'The epoch sets the Sun angle θ₀ in the rotating frame (θ₀ = 0 at new moon, 180° at full moon).',
+  qhr4bp:'The epoch sets both the Moon\'s true anomaly f₀ and the Sun angle θ₀.',
+  hfem:'The epoch is the ephemeris start time; Earth, Moon and Sun positions come from the analytic ephemeris.'
+};
+const VIEW_Y0={x0:-0.05,x1:1.35,v0:-2.2,v1:2.2}, VIEW_APSE={x0:-0.35,x1:1.45,v0:-0.85,v1:0.85};
+const JD_2024=2460310.5, COARSE_MAX=4383;
+const PRESETS=[
+  {label:'Earth–Moon overview (L1 & L2 open)',C:3.15,box:{x0:0.30,x1:0.90,v0:-1.0,v1:1.0},view:VIEW_Y0},
+  {label:'Lunar realm, L1 neck just open',C:3.18,box:{x0:0.80,x1:1.10,v0:-0.8,v1:0.8},view:{x0:0.76,x1:1.16,v0:-1.4,v1:1.4}},
+  {label:'Closed lunar realm (C > C(L1))',C:3.20,box:{x0:0.88,x1:1.10,v0:-0.6,v1:0.6},view:{x0:0.84,x1:1.14,v0:-1.6,v1:1.6}},
+  {label:'Closed Earth realm (C > C(L1))',C:3.20,box:{x0:0.05,x1:0.80,v0:-0.8,v1:0.8},view:{x0:-0.05,x1:0.85,v0:-2.4,v1:2.4}},
+  {label:'Distant retrograde region (all open)',C:2.95,box:{x0:0.80,x1:0.98,v0:-0.4,v1:0.4},view:{x0:0.70,x1:1.10,v0:-1.2,v1:1.2}},
+  {label:'Beyond L2 (exterior transfers)',C:3.16,box:{x0:1.08,x1:1.30,v0:-0.6,v1:0.6},view:{x0:1.0,x1:1.4,v0:-1.2,v1:1.2}}
+];
+
+/* ================= state ================= */
+const todayJd=Math.floor(jdFromMs(Date.now())-0.5)+0.5;
+const S={
+  model:'cr3bp', dim:'planar', C:3.15, z0:0.02, vz0:0,
+  day:Math.min(COARSE_MAX,Math.max(0,todayJd-JD_2024)), hour:0, link:true, f0Man:0, th0Man:0,
+  secType:'y0', secMode:'geom', colorBy:'traj', indDays:180, grid:20, nCross:50,
+  box:{x0:0.30,x1:0.90,v0:-1.0,v1:1.0},
+  view:{...VIEW_Y0}, view0:{...VIEW_Y0}, tview:{cx:0.3,cy:0,span:3.1}, tview0:{cx:0.3,cy:0,span:3.1},
+  frame:'rot', pin:'physical',
+  pts:new Float64Array(8*8192), npts:0, ics:new Float64Array(0), skipped:new Float64Array(0),
+  dCScale:0.03, ftleScale:0.05, zScale:0.5,
+  sel:null, trace:null, ana:null, running:false, sectionDone:false
+};
+const epochJd=()=>JD_2024+S.day+S.hour/24;
+let _lsKey=null,_lsVal=null;
+function lunar(){ const j=epochJd(); if(_lsKey!==j){ _lsKey=j; _lsVal=lunarState(j); } return _lsVal; }
+function phases(){ if(!S.link) return {f0:S.f0Man,th0:S.th0Man}; const L=lunar(); return {f0:L.f0,th0:L.th0}; }
+function cfg(){
+  const p=phases(), sp=S.dim==='spatial';
+  return {model:S.model,dim:S.dim,C:S.C,z0:sp?S.z0:0,vz0:sp?S.vz0:0,jd:epochJd(),f0:p.f0,th0:p.th0,
+    secType:S.secType,secMode:S.secMode,colorBy:S.colorBy,indDays:S.indDays,grid:S.grid,nCross:S.nCross,box:{...S.box}};
+}
+const hasPeriod=()=>!!MODELS[S.model].period;
+const isStrobo=()=>S.secMode==='strobo'&&hasPeriod();
+const axesXY=()=>!isStrobo()&&S.secType!=='y0';      // apse maps live in (x, y)
+const fmtKm=v=>Math.abs(v)>=1e4?Math.round(v).toLocaleString('en-US'):Math.abs(v)>=100?v.toFixed(0):v.toPrecision(3);
+
+/* ================= canvases ================= */
+const DPR=Math.min(2,window.devicePixelRatio||1);
+const secBg=$('secBg'),secPts=$('secPts'),secUi=$('secUi'),trajBg=$('trajBg'),trajPath=$('trajPath');
+const runBtn=$('runBtn');
+let SW=0,SH=0,TW=0,TH=0;
+function sizeCanvases(){
+  const sc=$('secCell').getBoundingClientRect(), tc=$('trajWrap').getBoundingClientRect();
+  SW=Math.max(1,sc.width); SH=Math.max(1,sc.height); TW=Math.max(1,tc.width); TH=Math.max(1,tc.height);
+  for(const c of [secBg,secPts,secUi]){ c.width=SW*DPR; c.height=SH*DPR; }
+  for(const c of [trajBg,trajPath]){ c.width=TW*DPR; c.height=TH*DPR; }
+}
+const sx=x=>((x-S.view.x0)/(S.view.x1-S.view.x0))*SW*DPR;
+const sy=v=>(1-(v-S.view.v0)/(S.view.v1-S.view.v0))*SH*DPR;
+const isx=px=>S.view.x0+(px/SW)*(S.view.x1-S.view.x0);
+const isy=py=>S.view.v0+(1-py/SH)*(S.view.v1-S.view.v0);
+function tScale(){
+  const {cx,cy,span}=S.tview, ys=span*(TH/TW);
+  return {tx:x=>((x-cx)/span+0.5)*TW*DPR, ty:y=>(0.5-(y-cy)/ys)*TH*DPR,
+          itx:px=>cx+(px/TW-0.5)*span, ity:py=>cy+(0.5-py/TH)*ys};
+}
+function niceStep(span,target){ const raw=span/target, p=Math.pow(10,Math.floor(Math.log10(raw))), r=raw/p; return (r<1.5?1:r<3.5?2:r<7.5?5:10)*p; }
+const fmtTick=(v,step)=>v.toFixed(Math.min(6,Math.max(0,-Math.floor(Math.log10(step)+1e-9))));
+const FONT=()=>`${11*DPR}px "IBM Plex Mono",monospace`;
+
+/* ---------- point colours ---------- */
+const trajHue=tid=>200+(tid*47)%120;
+function rampRGB(u,a,b){ u=Math.max(0,Math.min(1,u)); const s=Math.sqrt(u); return [a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s,a[2]+(b[2]-a[2])*s]; }
+function megnoRGB(y){                                   // 0–2 regular (teal) → 8+ chaotic (hot pink)
+  if(!Number.isFinite(y)) return null;
+  if(y<=2.2) return [70,190,200];
+  return rampRGB((y-2.2)/6,[120,170,185],[255,64,129]);
+}
+function pointRGB(i){
+  const P=S.pts, o=i*8;
+  if(S.colorBy==='dC'){ const u=Math.max(-1,Math.min(1,P[o+5]/S.dCScale)), a=Math.sqrt(Math.abs(u));
+    return u<0?[58+21*a,67+66*a,86+169*a]:[58+197*a,67+109*a,86-40*a]; }
+  if(S.colorBy==='megno') return megnoRGB(P[o+6]);
+  if(S.colorBy==='ftle'){ const f=P[o+7]; if(!Number.isFinite(f)) return null; return rampRGB(f/S.ftleScale,[58,67,86],[255,64,129]); }
+  if(S.colorBy==='vz') return null;
+  return 'hue';
+}
+function pointStyle(i,alpha){
+  const c=pointRGB(i);
+  if(c==='hue'){ const t=S.pts[i*8+4]; return `hsla(${195+(t*41)%95},55%,${62+(t*7)%12}%,${alpha})`; }
+  if(!c) return `rgba(125,139,160,${alpha*0.35})`;
+  return `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${alpha})`;
+}
+
+/* ================= section drawing ================= */
+function drawSectionBg(){
+  const g=secBg.getContext('2d'), W=SW*DPR, H=SH*DPR;
+  g.fillStyle='#0b0f15'; g.fillRect(0,0,W,H);
+  if(axesXY()){
+    const img=g.createImageData(Math.floor(SW),Math.floor(SH));
+    for(let py=0;py<img.height;py++){ const y=isy(py*SH/img.height);
+      for(let px=0;px<img.width;px++){ const x=isx(px*SW/img.width), k=4*(py*img.width+px);
+        if(2*omega(x,y)<S.C){ img.data[k]=20;img.data[k+1]=27;img.data[k+2]=38;img.data[k+3]=255; } } }
+    const off=document.createElement('canvas'); off.width=img.width; off.height=img.height;
+    off.getContext('2d').putImageData(img,0,0); g.drawImage(off,0,0,W,H);
+  }else if(!isStrobo()){
+    g.fillStyle='#141b26';
+    for(let px=0;px<=Math.floor(SW);px++){
+      const disc=2*omega(isx(px),0)-S.C, xd=px*DPR, w=DPR+0.5;
+      if(disc<=0){ g.fillRect(xd,0,w,H); continue; }
+      const vb=Math.sqrt(disc), yT=sy(vb), yB=sy(-vb);
+      if(yT>0) g.fillRect(xd,0,w,yT); if(yB<H) g.fillRect(xd,yB,w,H-yB);
+    }
+  }
+  const xs=niceStep(S.view.x1-S.view.x0,7), vs=niceStep(S.view.v1-S.view.v0,6);
+  g.strokeStyle='#18202c'; g.lineWidth=1; g.beginPath();
+  for(let x=Math.ceil(S.view.x0/xs)*xs;x<=S.view.x1;x+=xs){ g.moveTo(sx(x),0); g.lineTo(sx(x),H); }
+  for(let v=Math.ceil(S.view.v0/vs)*vs;v<=S.view.v1;v+=vs){ g.moveTo(0,sy(v)); g.lineTo(W,sy(v)); }
+  g.stroke();
+  g.fillStyle='#7f8ba0'; g.font=FONT();
+  for(let x=Math.ceil(S.view.x0/xs)*xs;x<=S.view.x1;x+=xs) g.fillText(fmtTick(x,xs),sx(x)+3*DPR,H-6*DPR);
+  for(let v=Math.ceil(S.view.v0/vs)*vs;v<=S.view.v1;v+=vs) g.fillText(fmtTick(v,vs),5*DPR,sy(v)-3*DPR);
+  g.fillText('x',W-16*DPR,H-20*DPR); g.fillText(axesXY()?'y':'ẋ',26*DPR,46*DPR);
+  const mark=(x,y,label,col)=>{ g.fillStyle=col; g.beginPath(); g.arc(sx(x),sy(y),3*DPR,0,7); g.fill();
+    g.fillStyle='#7f8ba0'; g.fillText(label,sx(x)-8*DPR,sy(y)-8*DPR); };
+  mark(-MU,0,'⊕','#5b8def'); mark(1-MU,0,'☾','#c9ced8'); mark(L1x,0,'L1','#e3a04f'); mark(L2x,0,'L2','#e3a04f');
+  if(axesXY()){ mark(0.5-MU,Math.sqrt(3)/2,'L4','#e3a04f'); mark(0.5-MU,-Math.sqrt(3)/2,'L5','#e3a04f'); }
+}
+function clearPts(){ secPts.getContext('2d').clearRect(0,0,SW*DPR,SH*DPR); }
+function ptR(){ const zf=(S.view0.x1-S.view0.x0)/Math.max(1e-9,S.view.x1-S.view.x0); return 0.8*DPR*Math.min(3.2,Math.max(1,Math.pow(zf,0.4))); }
+function plotRange(a,b){
+  if(S.dim==='spatial') return;
+  const g=secPts.getContext('2d'), r=ptR(), P=S.pts;
+  for(let i=a;i<b;i++){ g.fillStyle=pointStyle(i,0.85); g.fillRect(sx(P[i*8])-r,sy(P[i*8+1])-r,2*r,2*r); }
+}
+function drawSkipped(){
+  if(S.dim==='spatial'||axesXY()) return;
+  const g=secPts.getContext('2d'), k=S.skipped; g.fillStyle='rgba(125,139,160,0.28)';
+  for(let i=0;i<k.length;i+=2){ g.beginPath(); g.arc(sx(k[i]),sy(k[i+1]),1.5*DPR,0,7); g.fill(); }
+}
+function evToSec(e,i){ return axesXY()?[e[i],e[i+1]]:[e[i],e[i+3]]; }
+function replotAll(){
+  if(S.dim==='spatial'){ cloudRebuild(); return; }
+  clearPts(); drawSkipped(); plotRange(0,S.npts);
+  const g=secPts.getContext('2d'), r=Math.max(1.6*DPR,ptR()*1.9);
+  if(S.trace){                                   // the selected trajectory's own returns
+    g.fillStyle='#ffe2b0'; const e=S.trace.events;
+    for(let i=0;i<e.length;i+=6){ const [a,b]=evToSec(e,i); g.fillRect(sx(a)-r,sy(b)-r,2*r,2*r); }
+  }
+  if(S.sel&&!axesXY()){                          // the anchor (start point at y = 0)
+    g.strokeStyle='#8fd48a'; g.lineWidth=1.5*DPR; g.beginPath(); g.arc(sx(S.sel.anchor[0]),sy(S.sel.anchor[1]),5*DPR,0,7); g.stroke();
+  }
+  const A=S.ana;
+  if(A&&A.data&&A.kind==='periodic'&&A.data.converged&&!axesXY()&&!isStrobo()){
+    g.fillStyle='#5ee0c8'; const f=A.data.fixed;
+    for(let i=0;i<f.length;i+=2){ g.beginPath(); g.arc(sx(f[i]),sy(f[i+1]),3.5*DPR,0,7); g.fill(); }
+  }
+}
+function drawUi(){
+  const g=secUi.getContext('2d'); g.clearRect(0,0,SW*DPR,SH*DPR);
+  if(S.dim==='planar'&&!axesXY()){
+    const b=S.box, X=sx(b.x0), Y=sy(b.v1), W=sx(b.x1)-X, H=sy(b.v0)-Y;
+    if(S.boxDrag){ g.fillStyle='rgba(227,160,79,0.12)'; g.fillRect(X,Y,W,H); }
+    g.strokeStyle='rgba(227,160,79,0.95)'; g.setLineDash([5*DPR,4*DPR]); g.lineWidth=(S.boxDrag?1.5:1)*DPR;
+    g.strokeRect(X,Y,W,H); g.setLineDash([]);
+    if(S.boxDrag){ const txt=`x ${b.x0.toFixed(3)}–${b.x1.toFixed(3)}  ẋ ${b.v0.toFixed(2)}–${b.v1.toFixed(2)}`;
+      g.font=`${11*DPR}px "IBM Plex Mono",monospace`; const tw=g.measureText(txt).width+12*DPR, ty=Math.max(Y-26*DPR,4*DPR);
+      g.fillStyle='rgba(11,15,21,0.9)'; g.fillRect(X,ty,tw,20*DPR); g.fillStyle='#f2bb76'; g.fillText(txt,X+6*DPR,ty+14*DPR); }
+  }
+  if(S.dim==='planar') drawColorLegend(g,SW*DPR);
+  syncBoxInputs();
+}
+function drawColorLegend(g,W){
+  const w=170*DPR,h=7*DPR,x0=W-w-14*DPR,y0=g.canvas.height-62*DPR;
+  let stops=null,left='',right='';
+  if(S.colorBy==='dC'){ stops=[[0,'rgb(79,133,255)'],[0.5,'rgb(58,67,86)'],[1,'rgb(255,176,46)']]; left='ΔC −'+S.dCScale.toPrecision(2); right='+'+S.dCScale.toPrecision(2); }
+  else if(S.colorBy==='megno'){ stops=[[0,'rgb(70,190,200)'],[0.12,'rgb(120,170,185)'],[1,'rgb(255,64,129)']]; left='⟨Y⟩≈2 regular'; right='chaotic ≥8'; }
+  else if(S.colorBy==='ftle'){ stops=[[0,'rgb(58,67,86)'],[1,'rgb(255,64,129)']]; left='FTLE 0'; right=(S.ftleScale).toPrecision(2)+'/d'; }
+  if(!stops) return;
+  const gr=g.createLinearGradient(x0,0,x0+w,0); stops.forEach(([p,c])=>gr.addColorStop(p,c));
+  g.fillStyle=gr; g.fillRect(x0,y0,w,h); g.strokeStyle='#243147'; g.strokeRect(x0,y0,w,h);
+  g.fillStyle='#7f8ba0'; g.font=`${10*DPR}px "IBM Plex Mono",monospace`;
+  g.fillText(left,x0,y0+18*DPR); const rw=g.measureText(right).width; g.fillText(right,x0+w-rw,y0+18*DPR);
+}
+function syncBoxInputs(){
+  if(document.activeElement&&document.activeElement.classList.contains('boxin')) return;
+  const b=S.box; $('bx0').value=b.x0.toFixed(3); $('bx1').value=b.x1.toFixed(3); $('bv0').value=b.v0.toFixed(3); $('bv1').value=b.v1.toFixed(3);
+}
+function updateSecTitle(){
+  const sp=S.dim==='spatial';
+  let h,sub;
+  if(isStrobo()){ h='Stroboscopic map'; sub=`x vs ẋ, one sample per ${S.model==='er3bp'?'2π of true anomaly':'synodic month'}`; }
+  else if(S.secType!=='y0'){ h=`Apse map · ${S.secType==='peri'?'perilune':'apolune'}`; sub=sp?'x, y, z with ż colour':'positions (x, y) at each '+(S.secType==='peri'?'closest':'farthest')+' lunar approach'; }
+  else { h=sp?'Poincaré section (4D)':'Poincaré section'; sub=sp?'x, z, ẋ with ż colour':'x vs ẋ at y = 0, ẏ > 0'; }
+  const notes=[];
+  if(!isStrobo()&&S.model!=='cr3bp') notes.push(hasPeriod()?'Projection: phases overlap in a non-autonomous model. Stroboscopic gives a true map.':'Projection: phases overlap in a non-autonomous model.');
+  if(isStrobo()) notes.push('Time samples anywhere in the plane, so no zero-velocity shading.');
+  if(axesXY()&&!sp) notes.push('The IC box is set in the left panel in this view.');
+  $('secH').textContent=h; $('secSub').textContent=sub;
+  $('secNote').textContent=notes.join(' '); $('secNote').hidden=!notes.length;
+  $('secHint').textContent=sp?'Drag to orbit · Shift-drag to pan · Scroll to zoom · Click a point to trace it':
+    axesXY()?'Drag to pan · Scroll to zoom · Double-click to reset · Click a point to trace it':'Drag to set the IC box · Shift-drag to pan · Scroll to zoom · Click a point to trace it';
+}
+
+/* ================= trajectory drawing ================= */
+function drawTrajBg(){
+  const g=trajBg.getContext('2d'), W=TW*DPR, H=TH*DPR, {tx,ty}=tScale(), {cx,cy,span}=S.tview, ys=span*(TH/TW);
+  g.fillStyle='#0b0f15'; g.fillRect(0,0,W,H);
+  if(S.frame==='inert'){
+    const st=niceStep(span,6);
+    g.strokeStyle='#18202c'; g.lineWidth=1; g.beginPath();
+    for(let x=Math.ceil((cx-span/2)/st)*st;x<=cx+span/2;x+=st){ g.moveTo(tx(x),0); g.lineTo(tx(x),H); }
+    for(let y=Math.ceil((cy-ys/2)/st)*st;y<=cy+ys/2;y+=st){ g.moveTo(0,ty(y)); g.lineTo(W,ty(y)); }
+    g.stroke();
+    g.fillStyle='#5b8def'; g.beginPath(); g.arc(tx(0),ty(0),4*DPR,0,7); g.fill();
+    g.fillStyle='#7f8ba0'; g.font=FONT(); g.fillText('Earth',tx(0)+7*DPR,ty(0)-7*DPR);
+    $('trajTitle').textContent='geocentric inertial';
+    drawSunInset(g,W); return;
+  }
+  const img=g.createImageData(Math.floor(TW),Math.floor(TH));
+  for(let py=0;py<img.height;py++){ const y=cy+(0.5-py/img.height)*ys;
+    for(let px=0;px<img.width;px++){ const x=cx+(px/img.width-0.5)*span, k=4*(py*img.width+px);
+      if(2*omega(x,y)<S.C){ img.data[k]=20;img.data[k+1]=27;img.data[k+2]=38;img.data[k+3]=255; } } }
+  const off=document.createElement('canvas'); off.width=img.width; off.height=img.height;
+  off.getContext('2d').putImageData(img,0,0); g.drawImage(off,0,0,W,H);
+  // true body sizes when zoomed in
+  const body=(x,R,col,minPx,label)=>{ const r=Math.max(minPx*DPR,Math.abs(tx(x+R)-tx(x)));
+    g.fillStyle=col; g.beginPath(); g.arc(tx(x),ty(0),r,0,7); g.fill();
+    g.fillStyle='#7f8ba0'; g.font=FONT(); g.fillText(label,tx(x)+r+4*DPR,ty(0)-r-3*DPR); };
+  body(-MU,R_EARTH,'#5b8def',5,'Earth'); body(1-MU,R_MOON,'#c9ced8',3,'Moon');
+  const dot=(x,y,l)=>{ g.fillStyle='#e3a04f'; g.beginPath(); g.arc(tx(x),ty(y),2*DPR,0,7); g.fill(); g.fillStyle='#7f8ba0'; g.fillText(l,tx(x)+5*DPR,ty(y)-5*DPR); };
+  dot(L1x,0,'L1'); dot(L2x,0,'L2'); dot(L3x,0,'L3'); dot(0.5-MU,Math.sqrt(3)/2,'L4'); dot(0.5-MU,-Math.sqrt(3)/2,'L5');
+  if(S.secType==='y0'&&!isStrobo()){ g.strokeStyle='rgba(94,224,200,0.25)'; g.lineWidth=DPR; g.setLineDash([3*DPR,4*DPR]);
+    g.beginPath(); g.moveTo(0,ty(0)); g.lineTo(W,ty(0)); g.stroke(); g.setLineDash([]); }
+  if(S.model!=='cr3bp'){ g.fillStyle='#7f8ba0'; g.font=FONT(); g.fillText('shading: CR3BP zero-velocity curves (reference)',12*DPR,22*DPR); }
+  drawSunInset(g,W);
+  $('trajTitle').textContent=S.model==='hfem'?'instantaneous EM frame':S.model==='er3bp'||S.model==='qhr4bp'?'pulsating frame':'rotating frame';
+}
+function drawSunInset(g,W){                       // Sun direction + Moon phase at the epoch
+  if(S.model==='cr3bp'||S.model==='er3bp') return;
+  const th=phases().th0*D2R, cxp=W-50*DPR, cyp=60*DPR, R=24*DPR;
+  const rot=S.frame==='rot';
+  g.strokeStyle='rgba(217,142,74,0.45)'; g.lineWidth=DPR; g.beginPath(); g.arc(cxp,cyp,R,0,7); g.stroke();
+  const ax=cxp+R*Math.cos(th), ay=cyp-R*Math.sin(th);
+  g.strokeStyle='#e3a04f'; g.beginPath(); g.moveTo(cxp,cyp); g.lineTo(ax,ay); g.stroke();
+  g.fillStyle='#e8b45a'; g.beginPath(); g.arc(ax,ay,3.5*DPR,0,7); g.fill();
+  g.fillStyle='#c9ced8'; g.beginPath(); g.arc(cxp+R*0.55,cyp,2*DPR,0,7); g.fill();
+  g.fillStyle='#7f8ba0'; g.font=`${10*DPR}px "IBM Plex Mono",monospace`;
+  g.fillText(`☉ ${phases().th0.toFixed(0)}° at epoch`,cxp-46*DPR,cyp+R+15*DPR);
+  if(!rot) g.fillText('(epoch frame)',cxp-34*DPR,cyp+R+28*DPR);
+}
+function clearTrajPath(){ trajPath.getContext('2d').clearRect(0,0,TW*DPR,TH*DPR); }
+function strokeSeries(g,arr,stride,ix,iy,style,width){
+  const {tx,ty}=tScale(); if(arr.length<stride*2) return;
+  g.strokeStyle=style; g.lineWidth=width; g.beginPath();
+  g.moveTo(tx(arr[ix]),ty(arr[iy]));
+  for(let i=stride;i<arr.length;i+=stride){ const x=arr[i+ix],y=arr[i+iy]; if(Number.isFinite(x)) g.lineTo(tx(x),ty(y)); }
+  g.stroke();
+}
+function drawTrajPoly(){
+  clearTrajPath(); if(S.dim==='spatial'){ renderTraj3(); return; }
+  const g=trajPath.getContext('2d'), T=S.trace, inert=S.frame==='inert', {tx,ty}=tScale(), A=S.ana;
+  if(T&&inert) strokeSeries(g,T.moon,3,0,1,'rgba(170,180,196,0.55)',DPR);
+  if(T){
+    strokeSeries(g,inert?T.com:T.rot,3,0,1,'rgba(255,217,168,1)',1.2*DPR);
+    const a=inert?T.com:T.rot;
+    g.fillStyle='#8fd48a'; g.beginPath(); g.arc(tx(a[0]),ty(a[1]),3.2*DPR,0,7); g.fill();
+    const n=a.length-3; g.fillStyle='#ff7a90'; g.beginPath(); g.arc(tx(a[n]),ty(a[n+1]),2.6*DPR,0,7); g.fill();
+  }
+  if(A&&A.data&&A.kind==='periodic'&&A.data.converged&&!inert) strokeSeries(g,A.data.rot,3,0,1,'rgba(94,224,200,1)',2*DPR);
+}
+
+/* ================= section computation (parallel workers) ================= */
+let secWorkers=[],secRev=0,runTimer=null;
+const secCache=new Map();
+function cancelSection(){ secRev++; secWorkers.forEach(w=>w.terminate()); secWorkers=[]; S.running=false; runBtn.classList.remove('running'); runBtn.textContent='Compute'; }
+function sectionKey(c){ const k={...c}; if(c.model==='cr3bp'){ delete k.jd; delete k.f0; delete k.th0; } if(c.colorBy==='traj'||c.colorBy==='dC'||c.colorBy==='vz'){ k.colorBy='plain'; delete k.indDays; } return JSON.stringify(k); }
+function appendPts(a){
+  const need=(S.npts*8)+a.length;
+  if(need>S.pts.length){ let cap=S.pts.length; while(cap<need) cap*=2; const n=new Float64Array(cap); n.set(S.pts.subarray(0,S.npts*8)); S.pts=n; }
+  S.pts.set(a,S.npts*8); const from=S.npts; S.npts+=a.length/8; return from;
+}
+function runSection(){
+  clearTimeout(runTimer); cancelSection();
+  if(S.dim==='spatial'&&!glReady()){ setStats('3D view needs WebGL, which is unavailable here.'); return; }
+  const c=cfg(), key=sectionKey(c);
+  S.npts=0; S.ics=new Float64Array(0); S.skipped=new Float64Array(0); S.sectionDone=false;
+  drawSectionBg(); drawUi(); clearPts(); if(S.dim==='spatial') cloudRebuild();
+  updateSecTitle(); requestTrace();
+  if(secCache.has(key)){ const d=secCache.get(key); S.ics=d.ics; S.skipped=d.skipped; S.npts=0; appendPts(d.pts);
+    Object.assign(S,d.scales); S.sectionDone=true; replotAll(); drawUi(); setProg(1); setStats(d.stats); sweepNext(); return; }
+  S.running=true; runBtn.classList.add('running'); runBtn.textContent='Stop';
+  setProg(0); setStats('Propagating '+S.grid+' × '+S.grid+' grid on '+NWORK+' thread'+(NWORK>1?'s':'')+'…');
+  const rev=secRev, t0=performance.now(), frac=new Array(NWORK).fill(0); let done=0;
+  for(let k=0;k<NWORK;k++){
+    secWorkers.push(spawn({kind:'section',cfg:{...c,part:[k,NWORK]}},(d,w)=>{
+      if(rev!==secRev) return;
+      if(d.type==='ics'){ S.ics=d.ics; S.skipped=d.skipped; drawSkipped(); }
+      else if(d.type==='batch'){ const a=appendPts(d.pts); if(S.dim==='spatial') cloudPushRange(a,S.npts); else plotRange(a,S.npts);
+        frac[k]=d.fraction; const f=frac.reduce((s,v)=>s+v,0)/NWORK; setProg(f);
+        setStats(`${MODELS[S.model].label} · ${Math.round(f*100)}% · ${S.npts.toLocaleString()} points`); }
+      else if(d.type==='done'){ w.terminate(); if(++done===NWORK) finishSection(key,t0); }
+      else if(d.type==='error'){ cancelSection(); setStats('Calculation stopped: '+d.message); }
+    }));
+  }
+}
+function p90(vals,floor){ const a=vals.filter(Number.isFinite).map(Math.abs).sort((u,v)=>u-v); return a.length?Math.max(floor,a[Math.floor(a.length*0.9)]):floor; }
+function finishSection(key,t0){
+  S.running=false; S.sectionDone=true; secWorkers=[]; runBtn.classList.remove('running'); runBtn.textContent='Compute';
+  const P=S.pts, n=S.npts, col=k=>{ const a=new Array(n); for(let i=0;i<n;i++) a[i]=P[i*8+k]; return a; };
+  S.dCScale=p90(col(5),1e-9); S.ftleScale=p90(col(7).map(v=>v/DAYS),0.005); S.zScale=p90(col(3),0.02);
+  const nT=S.ics.length/3, dt=((performance.now()-t0)/1000).toFixed(1);
+  const mode=isStrobo()?'stroboscopic':S.secType==='y0'?'y = 0 section':S.secType==='peri'?'perilune map':'apolune map';
+  let extra='';
+  if(S.colorBy==='megno'){ const m=col(6), fin=m.filter(Number.isFinite); const ch=fin.filter(v=>v>3).length;
+    extra=`<br>MEGNO: ${fin.length?Math.round(100*ch/fin.length):0}% of scored points chaotic (⟨Y⟩ > 3) · ${n-fin.length} unscored (left early)`; }
+  const st=`<b>${MODELS[S.model].label}</b> · ${mode}${S.dim==='spatial'?' · spatial':''}<br><b>${nT}</b> trajectories · <b>${n.toLocaleString()}</b> points · <b>${dt} s</b>${extra}`;
+  setStats(st); setProg(1); replotAll(); drawUi();
+  if(n<=400000){ secCache.set(key,{pts:P.slice(0,n*8),ics:S.ics,skipped:S.skipped,scales:{dCScale:S.dCScale,ftleScale:S.ftleScale,zScale:S.zScale},stats:st});
+    while(secCache.size>4) secCache.delete(secCache.keys().next().value); }
+  sweepNext();
+}
+function scheduleRun(ms){ clearTimeout(runTimer); cancelSection(); runTimer=setTimeout(runSection,ms); saveHash(); }
+const setProg=f=>{ $('progfill').style.width=(f*100).toFixed(1)+'%'; };
+const setStats=h=>{ $('stats').innerHTML=h; };
+
+/* ================= selection + trace ================= */
+let traceWorker=null,traceRev=0;
+const traceCache=new Map();
+function srcCfg(){ const c=cfg(); return {model:c.model,dim:c.dim,C:c.C,z0:c.z0,vz0:c.vz0,jd:c.jd,f0:c.f0,th0:c.th0}; }
+const ctxKey=c=>JSON.stringify([c.dim,c.C,c.z0,c.vz0,c.jd,c.f0,c.th0]);
+function traceCfg(){ const c=cfg(); return {model:c.model,dim:c.dim,C:c.C,z0:c.z0,vz0:c.vz0,jd:c.jd,f0:c.f0,th0:c.th0,secType:c.secType,secMode:c.secMode,nCross:c.nCross}; }
+function selectTid(tid){
+  const x=S.ics[3*tid], vx=S.ics[3*tid+1]; if(x===undefined) return;
+  S.sel={anchor:[x,vx],src:srcCfg()}; requestTrace(); saveHash();
+}
+function clearSelection(){ S.sel=null; closeAnalysis(); requestTrace(); saveHash(); }
+function requestTrace(){
+  ++traceRev; traceWorker?.terminate(); traceWorker=null;
+  S.trace=null; clearTrajPath(); if(S.dim==='spatial') buildTraj3();
+  if(S.ana&&S.ana.kind==='periodic') closeAnalysis();
+  replotAll(); updateAnaButtons();
+  $('selCard').hidden=true;
+  if(!S.sel){ $('trajInfo').textContent='Click a point on the section to trace its trajectory.'; return; }
+  if(ctxKey(S.sel.src)!==ctxKey(srcCfg())) S.sel.src=srcCfg();      // re-anchor (x, ẋ) at the new C / epoch / plane
+  const c=traceCfg(), req={anchor:S.sel.anchor,src:S.sel.src,pin:S.pin}, key=JSON.stringify([c,req]);
+  if(traceCache.has(key)){ applyTrace(traceCache.get(key)); return; }
+  $('trajInfo').textContent=MODELS[S.model].label+' · tracing…';
+  const rev=traceRev;
+  traceWorker=spawn({kind:'trace',cfg:c,req},(d,w)=>{
+    if(rev!==traceRev) return; w.terminate(); traceWorker=null;
+    if(d.type==='error'){ $('trajInfo').textContent=d.message; return; }
+    traceCache.set(key,d); while(traceCache.size>8) traceCache.delete(traceCache.keys().next().value);
+    applyTrace(d);
+  });
+}
+function applyTrace(d){
+  S.trace=d;
+  if(S.dim==='spatial'){ buildTraj3(); cloudSelect(); } else drawTrajPoly();
+  replotAll(); updateAnaButtons();
+  const carried=S.sel.src.model!==S.model, bad=/impact|Escap|fail/.test(d.reason);
+  const cell=(k,v,c)=>`<div class="stat"><span class="k">${k}</span><span class="v"${c?` style="color:${c};font-family:var(--sans);font-size:13px"`:''}>${v}</span></div>`;
+  $('selCard').innerHTML=cell('x₀',d.rho0[0].toFixed(4))+cell('ẋ₀',d.rho0[3].toFixed(4))+cell('ẏ₀',d.rho0[4].toFixed(4))+
+    cell('Returns',d.nEv)+cell('Span',d.days.toFixed(1)+' d')+cell('Outcome',bad?d.reason.toLowerCase():'bounded',bad?'var(--bad)':'var(--good)');
+  $('selCard').hidden=false;
+  const notes=[];
+  if(S.model!=='cr3bp') notes.push(`C₀ = ${d.C0.toFixed(5)} in ${MODELS[S.model].label}`);
+  if(carried) notes.push(`${S.pin==='physical'?'Same physical state':'Same normalized state'} as the ${MODELS[S.sel.src.model].label} pick`);
+  $('trajInfo').textContent=notes.join(' · ');
+}
+
+/* ================= analyses ================= */
+let anaWorker=null,anaRev=0;
+const btnO=$('btnPeriodic');
+function updateAnaButtons(){
+  const okO=S.model==='cr3bp'&&S.dim==='planar'&&!!S.sel;
+  btnO.disabled=!okO;
+  btnO.title=okO?'Find the periodic orbit nearest the selected point (symmetric shooting + monodromy stability)':
+    S.model!=='cr3bp'||S.dim!=='planar'?'Available in planar CR3BP':'Select a point near an island centre first';
+  btnO.setAttribute('aria-pressed',String(!!S.ana));
+}
+function closeAnalysis(){
+  ++anaRev; anaWorker?.terminate(); anaWorker=null; S.ana=null;
+  $('anaPanel').hidden=true; requestAnimationFrame(onResize);
+  updateAnaButtons(); drawTrajPoly(); replotAll(); if(S.dim==='spatial') buildTraj3();
+}
+function openPanel(kind){
+  const P=$('anaPanel'); P.hidden=false; P.classList.toggle('compact',kind==='periodic');
+  $('anaCtl').textContent='';
+  requestAnimationFrame(onResize);
+}
+function runAnalysis(kind,force){
+  if(!force&&S.ana&&S.ana.kind===kind){ closeAnalysis(); return; }
+  ++anaRev; anaWorker?.terminate(); anaWorker=null;
+  if(kind==='periodic'&&!S.sel) return;
+  S.ana={kind,data:null}; openPanel(kind); updateAnaButtons(); drawTrajPoly(); replotAll();
+  $('anaSummary').innerHTML='<span class="k">Searching near the selected point…</span>';
+  const req={anchor:S.sel.anchor,src:S.sel.src,pin:S.pin}, rev=anaRev;
+  anaWorker=spawn({kind,cfg:traceCfg(),req},(d,w)=>{
+    if(rev!==anaRev) return;
+    if(d.type==='progress'){ $('anaSummary').innerHTML=`<span class="k">${d.text||'Working'} · ${Math.round(100*d.fraction)}%</span>`; return; }
+    w.terminate(); anaWorker=null;
+    if(d.type==='error'){ $('anaSummary').innerHTML=`<span class="bad">${d.message}</span>`; return; }
+    S.ana={kind,data:d}; renderAnalysis(); drawTrajPoly(); replotAll(); if(S.dim==='spatial') buildTraj3();
+  });
+}
+function renderAnalysis(){
+  const A=S.ana; if(!A||!A.data) return; const d=A.data, el=$('anaSummary');
+  if(A.kind==='periodic'){
+    if(!d.converged){ el.innerHTML=`<span class="warn">${d.message}</span>`; return; }
+    $('anaCtl').textContent=d.periodDays.toFixed(3)+' d';
+    const nu=d.nu, st=Math.abs(nu)<1?'<span class="ok">stable</span>':`<span class="bad">unstable</span> (λ ${d.lambda.toPrecision(3)})`;
+    const vz=Math.abs(d.nuZ)<0.999?'<span class="ok">stable</span>':Math.abs(d.nuZ)<=1.001?'<span class="warn">vertical bifurcation</span>':'<span class="bad">unstable</span>';
+    el.innerHTML=`${d.symmetric?'Symmetric':'Asymmetric'}, ${d.returns} return${d.returns>1?'s':''} · x₀ = <span class="m">${d.x0.toFixed(6)}</span><br>`+
+      `In-plane ν <span class="m">${nu.toPrecision(3)}</span> ${st} · Out-of-plane ν<sub>z</sub> <span class="m">${d.nuZ.toPrecision(3)}</span> ${vz}<br>`+
+      `<span class="k">Closure after one period ${d.closure.toExponential(1)} · teal dots on the section are its fixed points</span>`;
+  }
+}
+btnO.onclick=()=>runAnalysis('periodic');
+$('anaClose').onclick=closeAnalysis;
+
+/* ================= section interactions ================= */
+S.tool='box';
+$('toolSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; S.tool=b.dataset.tool;
+  for(const x of $('toolSeg').querySelectorAll('button')) x.setAttribute('aria-pressed',String(x===b));
+  secUi.style.cursor=S.tool==='pan'?'grab':'crosshair'; });
+function syncTools(){ $('toolSeg').hidden=S.dim==='spatial'||axesXY(); }
+let secRedrawPending=false;
+function redrawSection(){ if(secRedrawPending) return; secRedrawPending=true;
+  requestAnimationFrame(()=>{ secRedrawPending=false; drawSectionBg(); drawUi(); replotAll(); }); }
+let dragStart=null,dragged=false,panning=false,panView=null;
+secUi.addEventListener('pointerdown',e=>{
+  const r=secUi.getBoundingClientRect();
+  dragStart=[e.clientX-r.left,e.clientY-r.top]; dragged=false;
+  panning=S.tool==='pan'||e.shiftKey||e.button===1||axesXY(); panView={...S.view};
+  secUi.setPointerCapture(e.pointerId); if(e.button===1) e.preventDefault();
+});
+secUi.addEventListener('pointermove',e=>{
+  const r=secUi.getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
+  if(!dragStart){ secReadout(px,py); return; }
+  if(Math.hypot(px-dragStart[0],py-dragStart[1])>4) dragged=true;
+  if(!dragged) return;
+  if(panning){ const dx=(px-dragStart[0])/SW*(panView.x1-panView.x0), dv=(py-dragStart[1])/SH*(panView.v1-panView.v0);
+    S.view={x0:panView.x0-dx,x1:panView.x1-dx,v0:panView.v0+dv,v1:panView.v1+dv}; redrawSection(); }
+  else{ S.box={x0:Math.min(isx(dragStart[0]),isx(px)),x1:Math.max(isx(dragStart[0]),isx(px)),
+               v0:Math.min(isy(dragStart[1]),isy(py)),v1:Math.max(isy(dragStart[1]),isy(py))}; S.boxDrag=true; drawUi(); }
+});
+secUi.addEventListener('pointerleave',()=>{ $('secRead').textContent=''; });
+secUi.addEventListener('pointerup',e=>{
+  const r=secUi.getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
+  if(dragged){ if(!panning){ S.boxDrag=false; drawUi(); const b=S.box; setStats(`IC box set: x ${b.x0.toFixed(3)} – ${b.x1.toFixed(3)}, ẋ ${b.v0.toFixed(3)} – ${b.v1.toFixed(3)} · recomputing…`); scheduleRun(80); } else saveHash(); }
+  else if(S.npts){
+    let best=-1,bd=1e9; const P=S.pts;
+    for(let i=0;i<S.npts;i++){ const d=Math.hypot(sx(P[i*8])/DPR-px,sy(P[i*8+1])/DPR-py); if(d<bd){ bd=d; best=P[i*8+4]; } }
+    if(best>=0&&bd<18) selectTid(best); else clearSelection();
+  }
+  dragStart=null; panning=false;
+});
+secUi.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=secUi.getBoundingClientRect(), ax=isx(e.clientX-r.left), av=isy(e.clientY-r.top), f=Math.exp(e.deltaY*0.0012), v=S.view;
+  const nv={x0:ax+(v.x0-ax)*f,x1:ax+(v.x1-ax)*f,v0:av+(v.v0-av)*f,v1:av+(v.v1-av)*f};
+  if(nv.x1-nv.x0<1e-5||nv.v1-nv.v0<1e-5||nv.x1-nv.x0>20) return;
+  S.view=nv; redrawSection(); saveHashSoon();
+},{passive:false});
+secUi.addEventListener('dblclick',()=>{ S.view={...S.view0}; redrawSection(); });
+function secReadout(px,py){
+  const x=isx(px), v=isy(py), el=$('secRead');
+  if(axesXY()){ const dM=Math.hypot(x-1+MU,v)*LU, dE=Math.hypot(x+MU,v)*LU;
+    el.textContent=`x ${x.toFixed(4)}  y ${v.toFixed(4)}\nMoon ${fmtKm(dM)} km · Earth ${fmtKm(dE)} km`+(2*omega(x,v)<S.C?'\nforbidden at this C':''); return; }
+  const disc=2*omega(x,0)-v*v-S.C;
+  const dM=Math.abs(x-1+MU)*LU, alt=dM-1737.4;
+  el.textContent=`x ${x.toFixed(4)} (${fmtKm(x*LU)} km from barycentre)\nẋ ${v.toFixed(4)} = ${(v*VU*1000).toFixed(0)} m/s`+
+    (isStrobo()?'':disc>0?`\nẏ ${Math.sqrt(disc).toFixed(4)} = ${(Math.sqrt(disc)*VU*1000).toFixed(0)} m/s`:'\nforbidden at this C')+
+    (alt<60000?`\n${alt>0?fmtKm(alt)+' km above the Moon':'inside the Moon'}`:'');
+}
+
+/* trajectory panel: pan / zoom / readout */
+let tDrag=null,tView=null,tRedrawPending=false;
+function redrawTraj(){ if(tRedrawPending) return; tRedrawPending=true; requestAnimationFrame(()=>{ tRedrawPending=false; drawTrajBg(); drawTrajPoly(); }); }
+trajPath.addEventListener('pointerdown',e=>{ const r=trajPath.getBoundingClientRect(); tDrag=[e.clientX-r.left,e.clientY-r.top]; tView={...S.tview}; trajPath.setPointerCapture(e.pointerId); });
+trajPath.addEventListener('pointermove',e=>{
+  const r=trajPath.getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
+  if(!tDrag){ const {itx,ity}=tScale(), x=itx(px), y=ity(py);
+    const ex=S.frame==='inert'?0:-MU, mx=S.frame==='inert'?null:1-MU;
+    $('trajRead').textContent=`x ${x.toFixed(4)}  y ${y.toFixed(4)}\nEarth ${fmtKm(Math.hypot(x-ex,y)*LU)} km`+(mx!==null?` · Moon ${fmtKm(Math.hypot(x-mx,y)*LU)} km`:''); return; }
+  const ys=tView.span*(TH/TW);
+  S.tview={cx:tView.cx-(px-tDrag[0])/TW*tView.span,cy:tView.cy+(py-tDrag[1])/TH*ys,span:tView.span}; redrawTraj();
+});
+trajPath.addEventListener('pointerup',()=>{ tDrag=null; });
+trajPath.addEventListener('pointerleave',()=>{ $('trajRead').textContent=''; });
+trajPath.addEventListener('wheel',e=>{
+  e.preventDefault(); const r=trajPath.getBoundingClientRect(), {itx,ity}=tScale();
+  const ax=itx(e.clientX-r.left), ay=ity(e.clientY-r.top), f=Math.exp(e.deltaY*0.0012), ns=S.tview.span*f;
+  if(ns<1e-4||ns>30) return;
+  S.tview={cx:ax+(S.tview.cx-ax)*f,cy:ay+(S.tview.cy-ay)*f,span:ns}; redrawTraj();
+},{passive:false});
+trajPath.addEventListener('dblclick',()=>{ S.tview={...S.tview0}; redrawTraj(); });
+
+/* ================= controls ================= */
+const cSlider=$('cSlider');
+function cRegionText(C){
+  if(C>CL1) return ['Earth and Moon realms sealed','Above C(L1): the Earth and Moon realms are sealed off from each other.'];
+  if(C>CL2) return ['L1 open · Earth ↔ Moon','Between C(L2) and C(L1): the L1 neck is open, so Earth ↔ Moon transfers are possible but not escape.'];
+  if(C>CL3) return ['L1 and L2 open · escape possible','Between C(L3) and C(L2): L2 is also open, so escape from the Earth–Moon system is possible.'];
+  if(C>CL45) return ['Only L4/L5 zones forbidden','Below C(L3): only regions around L4 and L5 remain forbidden.'];
+  return ['Whole plane accessible','Below C(L4,5): the whole plane is energetically accessible.'];
+}
+function setC(v,run=true){
+  S.C=Math.round(Math.min(3.4,Math.max(2.9,v))*1e5)/1e5;
+  cSlider.value=S.C;
+  if(document.activeElement!==$('cNum')) $('cNum').value=S.C.toFixed(4);
+  const rg=cRegionText(S.C); $('cRegion').textContent=rg[0]; $('cRegion').title=rg[1];
+  if(run){ drawSectionBg(); drawTrajBg(); scheduleRun(150); }
+}
+cSlider.addEventListener('input',()=>setC(+cSlider.value));
+$('cNum').addEventListener('change',e=>{ const v=parseFloat(e.target.value); if(Number.isFinite(v)) setC(v); });
+$('cMinus').onclick=()=>setC(S.C-0.001); $('cPlus').onclick=()=>setC(S.C+0.001);
+
+(function(){ const wrap=$('cMarks'), lo=2.9, hi=3.4;
+  [['L1',CL1,''],['L2',CL2,'r'],['L3',CL3,''],['L4,5',CL45,'c']].forEach(([n,c,al])=>{ const el=document.createElement('div'); el.className='mark '+al;
+    el.style.left=((c-lo)/(hi-lo)*100)+'%'; el.textContent=n; el.title=`C(${n}) = ${c.toFixed(4)}`; wrap.appendChild(el); }); })();
+
+PRESETS.forEach((p,i)=>$('preset').add(new Option(p.label,i)));
+$('preset').onchange=e=>{ const p=PRESETS[+e.target.value]; if(!p) return;
+  if(S.dim!=='planar') setDim('planar',false);
+  S.secType='y0'; if(S.secMode!=='geom') setSecMode('geom',false); else syncSecSeg();
+  S.box={...p.box}; S.view={...p.view}; S.view0={...p.view}; setC(p.C,false);
+  clearSelection(); drawSectionBg(); drawUi(); drawTrajBg(); scheduleRun(0); e.target.value=''; };
+
+/* ---- model tabs (accessible tablist) ---- */
+const tabs=$('modelTabs');
+MODEL_KEYS.forEach(k=>{ const b=document.createElement('button'); b.id='tab-'+k; b.setAttribute('role','tab'); b.textContent=MODELS[k].label;
+  b.title=MODELS[k].desc; b.onclick=()=>setModel(k); tabs.appendChild(b); });
+tabs.addEventListener('keydown',e=>{ if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft') return;
+  const i=MODEL_KEYS.indexOf(S.model), j=(i+(e.key==='ArrowRight'?1:-1)+MODEL_KEYS.length)%MODEL_KEYS.length;
+  setModel(MODEL_KEYS[j]); $('tab-'+MODEL_KEYS[j]).focus(); e.preventDefault(); });
+function setModel(key,run=true){
+  S.model=key;
+  for(const k of MODEL_KEYS){ const b=$('tab-'+k), on=k===key; b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; }
+  if(!MODELS[key].period&&S.secMode==='strobo') setSecMode('geom',false);
+  syncSecSeg(); updateEpochUI(); updateSecTitle(); buildColorOptions(); updateAnaButtons();
+  if(run){ drawSectionBg(); drawUi(); drawTrajBg(); scheduleRun(0); }
+}
+function syncSecSeg(){
+  syncTools();
+  for(const b of $('secSeg').querySelectorAll('button')){
+    const v=b.dataset.v, on=v==='strobo'?isStrobo():(!isStrobo()&&S.secType===v);
+    b.setAttribute('aria-pressed',String(on));
+    if(v==='strobo'){ b.disabled=!hasPeriod(); b.title=hasPeriod()?'One sample per forcing period':'Needs a periodically forced model (ER3BP, BCR4BP or HR4BP)'; }
+  }
+}
+function resetSecView(){ const pv=axesXY()?VIEW_APSE:VIEW_Y0; S.view={...pv}; S.view0={...pv}; }
+function setSecMode(m,run=true){
+  S.secMode=m; resetSecView(); syncSecSeg(); updateSecTitle();
+  if(run){ drawSectionBg(); drawUi(); drawTrajBg(); scheduleRun(0); }
+}
+$('secSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.disabled) return; const v=b.dataset.v;
+  if(v==='strobo') setSecMode('strobo');
+  else { S.secType=v; setSecMode('geom'); }
+});
+function buildColorOptions(){
+  const box=$('colorBy'), sp=S.dim==='spatial', cur=S.colorBy;
+  const opts=sp?[['vz','ż (out-of-plane rate)'],['megno','MEGNO ⟨Y⟩ · chaos'],['ftle','FTLE · Lyapunov rate']]
+    :[['traj','Trajectory'],['dC',S.model==='cr3bp'?'ΔC · integration error':'ΔC · drift from anchor'],['megno','MEGNO ⟨Y⟩ · chaos'],['ftle','FTLE · Lyapunov rate']];
+  S.colorBy=opts.some(o=>o[0]===cur)?cur:opts[0][0];
+  box.innerHTML='';
+  for(const [v,l] of opts){
+    const lab=document.createElement('label'); lab.className='radio';
+    const inp=document.createElement('input'); inp.type='radio'; inp.name='colorBy'; inp.value=v; inp.checked=v===S.colorBy;
+    inp.onchange=()=>onColorChange(v); lab.append(inp,l); box.append(lab);
+  }
+  $('indGrp').hidden=!(S.colorBy==='megno'||S.colorBy==='ftle');
+  $('cbVal').textContent=opts.find(o=>o[0]===S.colorBy)[1].split(' ·')[0];
+}
+function onColorChange(v){
+  S.colorBy=v; buildColorOptions();
+  const P=S.pts, need=(v==='megno'||v==='ftle');
+  let have=S.npts>0&&S.sectionDone; if(need&&have){ have=false; for(let i=0;i<S.npts;i++) if(Number.isFinite(P[i*8+6])){ have=true; break; } }
+  if(need&&!have) scheduleRun(0); else { replotAll(); drawUi(); saveHash(); }
+}
+$('indDays').onchange=e=>{ S.indDays=+e.target.value; scheduleRun(0); };
+$('icGrid').onchange=e=>{ S.grid=+e.target.value; updateIcVal(); scheduleRun(0); };
+function updateIcVal(){ $('icVal').textContent=`${S.grid}² · ${S.nCross} ret.`; }
+$('nCross').onchange=e=>{ S.nCross=+e.target.value; updateIcVal(); scheduleRun(0); };
+for(const [id,k] of [['bx0','x0'],['bx1','x1'],['bv0','v0'],['bv1','v1']]){
+  $(id).onchange=e=>{ const v=parseFloat(e.target.value); if(!Number.isFinite(v)) return; S.box[k]=v;
+    if(S.box.x1<S.box.x0) [S.box.x0,S.box.x1]=[S.box.x1,S.box.x0];
+    if(S.box.v1<S.box.v0) [S.box.v0,S.box.v1]=[S.box.v1,S.box.v0];
+    drawUi(); scheduleRun(80); };
+}
+runBtn.onclick=()=>{ if(S.running){ cancelSection(); setStats(`Stopped · ${S.npts.toLocaleString()} points kept`); } else runSection(); };
+function setPressed(a,b,on){ $(a).setAttribute('aria-pressed',String(on)); $(b).setAttribute('aria-pressed',String(!on)); }
+function setFrame(f){ S.frame=f; setPressed('frameRot','frameInert',f==='rot');
+  if(S.dim==='spatial') buildTraj3(); else { drawTrajBg(); drawTrajPoly(); } saveHash(); }
+$('frameRot').onclick=()=>setFrame('rot'); $('frameInert').onclick=()=>setFrame('inert');
+function setPin(p){ S.pin=p; setPressed('pinPhys','pinNorm',p==='physical'); $('pinVal').textContent=p==='physical'?'physical':'normalized'; requestTrace(); saveHash(); }
+$('pinPhys').onclick=()=>setPin('physical'); $('pinNorm').onclick=()=>setPin('normalized');
+$('secReset').onclick=()=>{ if(S.dim==='spatial'){ Object.assign(camS,camS.home); renderCloud(); } else { S.view={...S.view0}; redrawSection(); } };
+$('trajReset').onclick=()=>{ if(S.dim==='spatial'){ Object.assign(camT,camT.home); renderTraj3(); } else { S.tview={...S.tview0}; redrawTraj(); } };
+$('z0In').onchange=e=>{ S.z0=+e.target.value||0; scheduleRun(0); };
+$('vz0In').onchange=e=>{ S.vz0=+e.target.value||0; scheduleRun(0); };
+
+/* ---- epoch: one date drives every model ---- */
+const coarse=$('epochCoarse'), fine=$('epochFine');
+let lunarMarksDay=null;
+function moonSvg(k,waxing){
+  const rx=9*Math.abs(1-2*k), sweep=k>0.5?1:0;
+  return `<circle cx="11" cy="11" r="9" fill="#2a3242"/><path d="M11 2A9 9 0 0 1 11 20A${rx.toFixed(2)} 9 0 0 ${sweep} 11 2Z" fill="#ebe5d3"${waxing?'':' transform="matrix(-1 0 0 1 22 0)"'}/>`;
+}
+function toLocalInput(jd){ const d=new Date(msFromJd(jd)); return d.toISOString().slice(0,16); }
+function updateEpochUI(){
+  coarse.value=S.day; fine.value=Math.round(S.hour);
+  if(document.activeElement!==$('epochIn')) $('epochIn').value=toLocalInput(epochJd());
+  const L=lunar(), p=phases(), m=S.model;
+  const illum=S.link?L.illum:(1-Math.cos(p.th0*D2R))/2, waxing=S.link?L.waxing:p.th0>180;
+  const age=(360-p.th0)%360;                                   // phase age: 0 new, 90 first quarter, 180 full
+  $('epochText').textContent=new Date(msFromJd(epochJd())).toISOString().slice(0,16).replace('T',' ')+' UTC';
+  $('moonGlyph').innerHTML=moonSvg(illum,waxing);
+  $('phaseText').textContent=`${Math.round(illum*100)}% lit`;
+  $('phaseText').title=`Moon ${waxing?'waxing':'waning'}; ${fmtKm(L.dKm)} km from Earth at this date.`;
+  const usesPhase=m==='bcr4bp'||m==='hr4bp'||m==='qhr4bp', usesOrbit=m==='er3bp'||m==='qhr4bp';
+  $('phaseRow').hidden=!usesPhase; $('orbitRow').hidden=!usesOrbit;
+  if(document.activeElement!==$('phaseSlider')) $('phaseSlider').value=Math.round(age)%360;
+  if(document.activeElement!==$('f0Slider')) $('f0Slider').value=Math.round(p.f0)%360;
+  const phaseName=a=>a<22.5||a>=337.5?'new':a<67.5?'waxing crescent':a<112.5?'first quarter':a<157.5?'waxing gibbous':a<202.5?'full':a<247.5?'waning gibbous':a<292.5?'last quarter':'waning crescent';
+  $('phaseVal').textContent=`${phaseName(age)} · θ☉ ${p.th0.toFixed(0)}°`;
+  $('f0Val').textContent=`${p.f0.toFixed(0)}°`;
+  $('syncDate').hidden=S.link||!(usesPhase||usesOrbit);
+  $('epochHint').textContent=EPOCH_NOTES[m];
+  $('epochGrp').classList.toggle('dim',m==='cr3bp');
+  $('epochModelNote').textContent=m==='cr3bp'?'Epoch · unused in CR3BP':S.link?'Epoch':'Epoch · manual phases';
+  $('epochVal').textContent=new Date(msFromJd(epochJd())).toISOString().slice(0,10);
+  if(lunarMarksDay!==S.day){ lunarMarksDay=S.day; const c=JD_2024+S.day, wrap=$('lunarMarks'); wrap.innerHTML='';
+    for(const ev of lunarEvents(c-29.5,c+29.5)){ const el=document.createElement('div'); el.className='mark c '+ev.kind;
+      el.style.left=((ev.jd-(c-29.5))/59*100)+'%'; el.textContent=ev.kind==='new'?'●':ev.kind==='full'?'○':'P';
+      el.title=(ev.kind==='new'?'New moon':ev.kind==='full'?'Full moon':'Perigee')+' · '+new Date(msFromJd(ev.jd)).toISOString().slice(0,16).replace('T',' ')+' UTC';
+      wrap.appendChild(el); } }
+}
+(function(){ const wrap=$('yearMarks'); for(let y=2024;y<=2035;y+=2){ const d=(jdFromMs(Date.UTC(y,0,1))-JD_2024);
+  const el=document.createElement('div'); el.className='mark c'; el.style.left=(d/COARSE_MAX*100)+'%'; el.textContent=y; wrap.appendChild(el); } })();
+function epochChanged(ms=150){ updateEpochUI(); drawTrajBg(); if(S.model==='cr3bp'&&!S.ana){ saveHash(); requestTrace(); sweepNext(); return; } scheduleRun(ms); }
+coarse.addEventListener('input',()=>{ S.day=+coarse.value; S.hour=0; S.link=true; epochChanged(); });
+fine.addEventListener('input',()=>{ S.hour=+fine.value; S.link=true; epochChanged(); });
+$('epochIn').addEventListener('change',e=>{ const ms=Date.parse(e.target.value+'Z'); if(!Number.isFinite(ms)) return;
+  const jd=jdFromMs(ms), d=Math.floor(jd-JD_2024); S.day=Math.min(COARSE_MAX,Math.max(0,d)); S.hour=Math.round((jd-JD_2024-S.day)*24); S.link=true; epochChanged(0); });
+function toManual(){ if(!S.link) return; const p=phases(); S.f0Man=Math.round(p.f0)%360; S.th0Man=Math.round(p.th0)%360; S.link=false; }
+$('phaseSlider').addEventListener('input',e=>{ toManual(); S.th0Man=(360-(+e.target.value))%360; epochChanged(); });
+$('f0Slider').addEventListener('input',e=>{ toManual(); S.f0Man=+e.target.value; epochChanged(); });
+$('syncDate').onclick=()=>{ S.link=true; epochChanged(0); };
+let sweeping=false,sweepTimer=null;
+function stopSweep(){ sweeping=false; clearTimeout(sweepTimer); $('sweepBtn').textContent='▶ Sweep epoch'; }
+function stepEpoch(){
+  if(S.link){ S.hour+=+$('sweepStep').value; while(S.hour>708){ S.hour-=24*29; S.day=Math.min(COARSE_MAX,S.day+29); } }
+  else { const k=Math.max(1,Math.round(+$('sweepStep').value/24*12)); if(S.model==='bcr4bp'||S.model==='hr4bp') S.th0Man=(S.th0Man-k+360)%360; else S.f0Man=(S.f0Man+k)%360; }
+  epochChanged(0);
+}
+function sweepNext(){ if(!sweeping) return; clearTimeout(sweepTimer); sweepTimer=setTimeout(stepEpoch,500); }
+$('sweepBtn').onclick=()=>{ if(sweeping){ stopSweep(); return; } sweeping=true; $('sweepBtn').textContent='⏸ Stop sweep'; stepEpoch(); };
+
+/* ---- exports ---- */
+function settingsLine(){ const c=cfg(), m=MODELS[c.model];
+  return `${m.label} · C=${c.C.toFixed(4)} · ${isStrobo()?'stroboscopic':S.secType} · epoch ${new Date(msFromJd(c.jd)).toISOString().slice(0,16).replace('T',' ')} UTC`+
+    (c.model!=='cr3bp'?` · θ☉=${c.th0.toFixed(1)}° f☾=${c.f0.toFixed(1)}°`:'')+(c.dim==='spatial'?` · z₀=${c.z0} ż₀=${c.vz0}`:''); }
+function download(name,url){ const a=document.createElement('a'); a.download=name; a.href=url; a.click(); }
+$('pngBtn').onclick=()=>{ $('exportMenu').open=false;
+  const src=S.dim==='spatial'?[secGl,secGlOv]:[secBg,secPts,secUi], W=src[0].width, H=src[0].height, foot=26*DPR;
+  const c=document.createElement('canvas'); c.width=W; c.height=H+foot; const g=c.getContext('2d');
+  src.forEach(s=>g.drawImage(s,0,0)); g.fillStyle='#0f1726'; g.fillRect(0,H,W,foot);
+  g.fillStyle='#cfd9e7'; g.font=FONT(); g.fillText(settingsLine(),10*DPR,H+17*DPR);
+  download(`section_${S.model}_C${S.C.toFixed(4)}.png`,c.toDataURL('image/png'));
+};
+$('csvBtn').onclick=()=>{ $('exportMenu').open=false;
+  const xy=axesXY(), sp=S.dim==='spatial', P=S.pts;
+  const head=['x',xy?'y':'xdot','z','zdot','trajectory','dC','megno','ftle_per_day'];
+  const rows=[`# ${settingsLine()}`,`# units: nondimensional (LU = ${LU} km, TU = ${TU.toFixed(1)} s)`,head.join(',')];
+  for(let i=0;i<S.npts;i++){ const o=i*8; rows.push([P[o],P[o+1],sp?P[o+2]:0,sp?P[o+3]:0,P[o+4],P[o+5],P[o+6],P[o+7]/DAYS].map(v=>Number.isFinite(v)?+v.toPrecision(10):'').join(',')); }
+  download(`section_${S.model}_C${S.C.toFixed(4)}.csv`,URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'})));
+};
+$('linkBtn').onclick=async()=>{ saveHash(); let ok=true; try{ await navigator.clipboard.writeText(location.href); }catch{ ok=false; }
+  setStats(ok?'Link copied: it restores these settings.':'Copy the address bar to share these settings.'); };
+
+/* ---- URL state ---- */
+let hashTimer=null;
+function saveHashSoon(){ clearTimeout(hashTimer); hashTimer=setTimeout(saveHash,400); }
+function saveHash(){
+  const o={m:S.model,d:S.dim,C:S.C,z:S.z0,w:S.vz0,day:S.day,h:S.hour,lk:S.link?1:0,f:S.f0Man,th:S.th0Man,st:S.secType,sm:S.secMode,
+    cb:S.colorBy,ih:S.indDays,g:S.grid,n:S.nCross,b:[S.box.x0,S.box.x1,S.box.v0,S.box.v1].map(v=>+v.toFixed(5)),
+    v:[S.view.x0,S.view.x1,S.view.v0,S.view.v1].map(v=>+v.toFixed(5)),fr:S.frame,p:S.pin,
+    sel:S.sel?[+S.sel.anchor[0].toFixed(9),+S.sel.anchor[1].toFixed(9),S.sel.src.model]:null};
+  try{ history.replaceState(null,'','#'+encodeURIComponent(JSON.stringify(o))); }catch{}
+}
+function loadHash(){
+  if(!location.hash||location.hash.length<3) return;
+  let o; try{ o=JSON.parse(decodeURIComponent(location.hash.slice(1))); }catch{ return; }
+  if(MODELS[o.m]) S.model=o.m; if(o.d==='spatial') S.dim='spatial';
+  if(Number.isFinite(o.C)) S.C=o.C; if(Number.isFinite(o.z)) S.z0=o.z; if(Number.isFinite(o.w)) S.vz0=o.w;
+  if(Number.isFinite(o.day)) S.day=Math.min(COARSE_MAX,Math.max(0,o.day)); if(Number.isFinite(o.h)) S.hour=o.h;
+  S.link=o.lk!==0; if(Number.isFinite(o.f)) S.f0Man=o.f; if(Number.isFinite(o.th)) S.th0Man=o.th;
+  if(['y0','peri','apo'].includes(o.st)) S.secType=o.st; if(o.sm==='strobo') S.secMode='strobo';
+  if(o.cb) S.colorBy=o.cb; if(o.ih) S.indDays=o.ih; if(o.g) S.grid=o.g; if(o.n) S.nCross=o.n;
+  if(Array.isArray(o.b)&&o.b.length===4) S.box={x0:o.b[0],x1:o.b[1],v0:o.b[2],v1:o.b[3]};
+  if(Array.isArray(o.v)&&o.v.length===4) S.view={x0:o.v[0],x1:o.v[1],v0:o.v[2],v1:o.v[3]};
+  if(o.fr==='inert') S.frame='inert'; if(o.p==='normalized') S.pin='normalized';
+  if(Array.isArray(o.sel)&&MODELS[o.sel[2]]) S.pendingSel=o.sel;
+}
+
+/* ---- keyboard ---- */
+document.addEventListener('keydown',e=>{
+  const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA')) return;
+  if(e.key==='['||e.key==='{'){ setC(S.C-(e.shiftKey?0.01:0.001)); e.preventDefault(); }
+  else if(e.key===']'||e.key==='}'){ setC(S.C+(e.shiftKey?0.01:0.001)); e.preventDefault(); }
+  else if(e.key==='Escape'){ if(S.ana) closeAnalysis(); else clearSelection(); }
+});
+
+/* ================= spatial 3D (WebGL) ================= */
+const secGl=$('secGl'),secGlOv=$('secGlOv'),trajGl=$('trajGl'),trajGlOv=$('trajGlOv');
+function mPersp(fov,asp,n,f){ const t=1/Math.tan(fov/2); return [t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]; }
+function mLook(eye,ctr,up){
+  let zx=eye[0]-ctr[0],zy=eye[1]-ctr[1],zz=eye[2]-ctr[2]; const zl=Math.hypot(zx,zy,zz); zx/=zl;zy/=zl;zz/=zl;
+  let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx; const xl=Math.hypot(xx,xy,xz); xx/=xl;xy/=xl;xz/=xl;
+  const yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;
+  return [xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*eye[0]+xy*eye[1]+xz*eye[2]),-(yx*eye[0]+yy*eye[1]+yz*eye[2]),-(zx*eye[0]+zy*eye[1]+zz*eye[2]),1];
+}
+function mMul(a,b){ const o=new Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; } return o; }
+function mApply(m,v){ return [m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14],m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]]; }
+function makeGL(canvas){
+  const gl=canvas.getContext('webgl',{antialias:true,preserveDrawingBuffer:true}); if(!gl) return null;
+  const vs=`attribute vec3 aP;attribute vec3 aC;uniform mat4 uM;uniform float uS;varying vec3 vC;void main(){gl_Position=uM*vec4(aP,1.0);gl_PointSize=uS;vC=aC;}`;
+  const fs=`precision mediump float;varying vec3 vC;uniform float uA;void main(){gl_FragColor=vec4(vC,uA);}`;
+  const sh=(t,s)=>{ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; };
+  const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  const loc={aP:gl.getAttribLocation(pr,'aP'),aC:gl.getAttribLocation(pr,'aC'),uM:gl.getUniformLocation(pr,'uM'),uS:gl.getUniformLocation(pr,'uS'),uA:gl.getUniformLocation(pr,'uA')};
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  return {gl,
+    buf:()=>({p:gl.createBuffer(),c:gl.createBuffer(),n:0}),
+    upload(b,pos,col,n){ gl.bindBuffer(gl.ARRAY_BUFFER,b.p); gl.bufferData(gl.ARRAY_BUFFER,pos,gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER,b.c); gl.bufferData(gl.ARRAY_BUFFER,col,gl.DYNAMIC_DRAW); b.n=n; },
+    draw(b,mode,mvp,size,alpha){ if(!b.n) return; gl.uniformMatrix4fv(loc.uM,false,mvp); gl.uniform1f(loc.uS,size); gl.uniform1f(loc.uA,alpha);
+      gl.bindBuffer(gl.ARRAY_BUFFER,b.p); gl.enableVertexAttribArray(loc.aP); gl.vertexAttribPointer(loc.aP,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,b.c); gl.enableVertexAttribArray(loc.aC); gl.vertexAttribPointer(loc.aC,3,gl.FLOAT,false,0,0); gl.drawArrays(mode,0,b.n); },
+    clear(){ gl.viewport(0,0,canvas.width,canvas.height); gl.clearColor(0.043,0.059,0.082,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); }};
+}
+function makeCam(dist){ return {yaw:0.7,pitch:0.45,dist,tx:0,ty:0,tz:0,home:{yaw:0.7,pitch:0.45,dist,tx:0,ty:0,tz:0}}; }
+function camMVP(cam,canvas){
+  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+  const eye=[cam.tx+cam.dist*cp*sy,cam.ty+cam.dist*sp,cam.tz+cam.dist*cp*cy];
+  return mMul(mPersp(0.9,canvas.width/canvas.height,0.01,100),mLook(eye,[cam.tx,cam.ty,cam.tz],[0,1,0]));
+}
+function zoomOrbitAt(cam,canvas,e){
+  const r=canvas.getBoundingClientRect(),old=cam.dist,next=Math.max(0.05,Math.min(60,old*Math.exp(e.deltaY*0.0012)));
+  const x=(2*(e.clientX-r.left)/r.width-1)*(r.width/r.height)*Math.tan(0.45), y=(1-2*(e.clientY-r.top)/r.height)*Math.tan(0.45);
+  const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),d=old-next;
+  cam.tx+=d*(x*cy-y*sy*sp); cam.ty+=d*y*cp; cam.tz+=d*(-x*sy-y*cy*sp); cam.dist=next;
+}
+function attachOrbit(canvas,cam,onChange){
+  let drag=null,mode=0;
+  canvas.addEventListener('pointerdown',e=>{ drag=[e.clientX,e.clientY]; mode=(e.shiftKey||e.button===1||e.button===2)?1:0; canvas.setPointerCapture(e.pointerId); e.preventDefault(); });
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag[0],dy=e.clientY-drag[1]; drag=[e.clientX,e.clientY];
+    if(mode===0){ cam.yaw-=dx*0.008; cam.pitch=Math.max(-1.5,Math.min(1.5,cam.pitch+dy*0.008)); }
+    else{ const s=cam.dist*0.0016,cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+      cam.tx-=(dx*cy)*s+(dy*(-sy*sp))*s; cam.ty-=(-dy*cp)*s; cam.tz-=(-dx*sy)*s+(dy*(-cy*sp))*s; }
+    onChange(); });
+  canvas.addEventListener('pointerup',()=>{ drag=null; });
+  canvas.addEventListener('wheel',e=>{ e.preventDefault(); zoomOrbitAt(cam,canvas,e); onChange(); },{passive:false});
+  canvas.addEventListener('dblclick',()=>{ Object.assign(cam,cam.home); onChange(); });
+}
+let GLS=null,GLT=null,glTried=false;
+const camS=makeCam(2.6), camT=makeCam(2.2); camT.tx=camT.home.tx=0.5;
+let bufCloud,bufSel,bufAxes,bufTraj,bufPlane,bufBodies,bufPierce,bufMoonPath;
+let cloudPos=new Float32Array(0),cloudCol=new Float32Array(0);
+const W2G=(x,y,z)=>[x,z,y];                         // GL axes: x, z up, y depth
+function glReady(){
+  if(GLS) return true; if(glTried) return false; glTried=true;
+  GLS=makeGL(secGl); GLT=makeGL(trajGl); if(!GLS||!GLT){ GLS=GLT=null; return false; }
+  bufCloud=GLS.buf(); bufSel=GLS.buf(); bufAxes=GLS.buf();
+  bufTraj=GLT.buf(); bufPlane=GLT.buf(); bufBodies=GLT.buf(); bufPierce=GLT.buf(); bufMoonPath=GLT.buf();
+  attachOrbit(secGl,camS,renderCloud); attachOrbit(trajGl,camT,renderTraj3);
+  let down=null; secGl.addEventListener('pointerdown',e=>{ down=[e.clientX,e.clientY]; });
+  secGl.addEventListener('pointerup',e=>{ if(!down) return; const mv=Math.hypot(e.clientX-down[0],e.clientY-down[1]); down=null; if(mv<=5) cloudPick(e); });
+  const pos=[],col=[],G=[0.11,0.15,0.24];
+  for(let x=-1.4;x<=1.61;x+=0.2){ pos.push(x,0,-0.6,x,0,0.6); col.push(...G,...G); }
+  for(let z=-0.6;z<=0.61;z+=0.2){ pos.push(-1.4,0,z,1.6,0,z); col.push(...G,...G); }
+  GLT.upload(bufPlane,new Float32Array(pos),new Float32Array(col),pos.length/3);
+  const bp=[-MU,0,0,1-MU,0,0,L1x,0,0,L2x,0,0,L3x,0,0,0.5-MU,0,Math.sqrt(3)/2,0.5-MU,0,-Math.sqrt(3)/2];
+  const bc=[0.44,0.58,0.83,0.67,0.71,0.77]; for(let i=0;i<5;i++) bc.push(0.85,0.56,0.29);
+  GLT.upload(bufBodies,new Float32Array(bp),new Float32Array(bc),7);
+  const E=[[-1,-1,-1],[1,-1,-1],[1,-1,-1],[1,1,-1],[1,1,-1],[-1,1,-1],[-1,1,-1],[-1,-1,-1],[-1,-1,1],[1,-1,1],[1,-1,1],[1,1,1],[1,1,1],[-1,1,1],[-1,1,1],[-1,-1,1],
+    [-1,-1,-1],[-1,-1,1],[1,-1,-1],[1,-1,1],[1,1,-1],[1,1,1],[-1,1,-1],[-1,1,1]];
+  GLS.upload(bufAxes,new Float32Array(E.flat()),new Float32Array(E.flatMap(()=>[0.14,0.19,0.30])),E.length);
+  return true;
+}
+function sizeGl(){
+  const sc=$('secCell').getBoundingClientRect(), tc=$('trajWrap').getBoundingClientRect();
+  for(const c of [secGl,secGlOv]){ c.width=sc.width*DPR; c.height=sc.height*DPR; }
+  for(const c of [trajGl,trajGlOv]){ c.width=tc.width*DPR; c.height=tc.height*DPR; }
+  if(GLS){ renderCloud(); renderTraj3(); }
+}
+function cloudScale(){ const v=S.view; return {cx:(v.x0+v.x1)/2,sx:2/(v.x1-v.x0),cv:(v.v0+v.v1)/2,sv:2/(v.v1-v.v0),sz:2/Math.max(4*Math.abs(S.z0),0.2)}; }
+function cloudRGB(i){
+  const P=S.pts,o=i*8;
+  if(S.colorBy==='megno'){ const c=megnoRGB(P[o+6]); return c?c.map(v=>v/255):[0.4,0.43,0.5]; }
+  if(S.colorBy==='ftle'){ const f=P[o+7]; if(!Number.isFinite(f)) return [0.4,0.43,0.5]; return rampRGB(f/S.ftleScale,[58,67,86],[255,64,129]).map(v=>v/255); }
+  const u=Math.max(-1,Math.min(1,P[o+3]/S.zScale));
+  return [u<0?0.42+0.13*-u:0.42+0.43*u,0.60-0.18*Math.abs(u),u<0?0.67+0.28*-u:0.67-0.38*u];
+}
+function cloudPushRange(a,b){ cloudRebuild(); }
+function cloudRebuild(){
+  if(!GLS||S.dim!=='spatial') return;
+  const n=S.npts, sc=cloudScale(), P=S.pts;
+  if(cloudPos.length<n*3){ cloudPos=new Float32Array(n*3*2); cloudCol=new Float32Array(n*3*2); }
+  for(let i=0;i<n;i++){ const o=i*8;
+    cloudPos[i*3]=(P[o]-sc.cx)*sc.sx; cloudPos[i*3+1]=(P[o+1]-sc.cv)*sc.sv; cloudPos[i*3+2]=P[o+2]*sc.sz;
+    const c=cloudRGB(i); cloudCol[i*3]=c[0]; cloudCol[i*3+1]=c[1]; cloudCol[i*3+2]=c[2]; }
+  GLS.upload(bufCloud,cloudPos.subarray(0,n*3),cloudCol.subarray(0,n*3),n);
+  cloudSelect();
+}
+function cloudSelect(){
+  if(!GLS) return; const sc=cloudScale(), pos=[], T=S.trace;
+  if(T){ const e=T.events; for(let i=0;i<e.length;i+=6){ const [a,b]=evToSec(e,i); pos.push((a-sc.cx)*sc.sx,(b-sc.cv)*sc.sv,e[i+2]*sc.sz); } }
+  const col=new Float32Array(pos.length); for(let i=0;i<col.length;i+=3){ col[i]=1; col[i+1]=0.85; col[i+2]=0.66; }
+  GLS.upload(bufSel,new Float32Array(pos),col,pos.length/3); renderCloud();
+}
+function renderCloud(){
+  if(!GLS) return; GLS.clear(); const mvp=camMVP(camS,secGl);
+  GLS.draw(bufAxes,GLS.gl.LINES,mvp,1,1);
+  GLS.draw(bufCloud,GLS.gl.POINTS,mvp,Math.max(1.2,1.7*DPR),0.6);
+  GLS.draw(bufSel,GLS.gl.POINTS,mvp,5*DPR,1);
+  const g=secGlOv.getContext('2d'); g.clearRect(0,0,secGlOv.width,secGlOv.height); g.font=FONT();
+  const lab=(v,t,c)=>{ const q=mApply(mvp,v); if(q[3]<=0) return; g.fillStyle=c; g.fillText(t,(q[0]/q[3]*0.5+0.5)*secGlOv.width,(0.5-q[1]/q[3]*0.5)*secGlOv.height); };
+  const sc=cloudScale(), vl=axesXY()?'y':'ẋ';
+  lab([1.12,-1,-1],`x ${(sc.cx+1/sc.sx).toFixed(2)}`,'#7f8ba0'); lab([-1.3,-1,-1],`x ${(sc.cx-1/sc.sx).toFixed(2)}`,'#7f8ba0');
+  lab([-1,1.1,-1],`${vl} ${(sc.cv+1/sc.sv).toFixed(2)}`,'#7f8ba0'); lab([-1,-1.16,-1],`${vl} ${(sc.cv-1/sc.sv).toFixed(2)}`,'#7f8ba0');
+  lab([-1,-1,1.12],`z +${(1/sc.sz).toFixed(2)}`,'#6fd3e0'); lab([-1,-1,-1.2],`z −${(1/sc.sz).toFixed(2)}`,'#6fd3e0');
+  if(S.colorBy==='vz'){ const w=110*DPR,h=6*DPR,x0=secGlOv.width-w-46*DPR,y0=14*DPR,gr=g.createLinearGradient(x0,0,x0+w,0);
+    gr.addColorStop(0,'rgb(140,107,242)'); gr.addColorStop(0.5,'rgb(107,153,171)'); gr.addColorStop(1,'rgb(217,107,74)');
+    g.fillStyle=gr; g.fillRect(x0,y0,w,h); g.fillStyle='#7f8ba0'; g.fillText(`ż −${S.zScale.toFixed(2)}`,x0,y0+17*DPR); g.fillText(`+${S.zScale.toFixed(2)}`,x0+w-40*DPR,y0+17*DPR); }
+  else drawColorLegend(g,secGlOv.width);
+}
+function cloudPick(e){
+  if(!S.npts) return; const r=secGl.getBoundingClientRect(), px=(e.clientX-r.left)*DPR, py=(e.clientY-r.top)*DPR;
+  const mvp=camMVP(camS,secGl), sc=cloudScale(), P=S.pts; let best=-1,bd=1e9;
+  for(let i=0;i<S.npts;i++){ const o=i*8, q=mApply(mvp,[(P[o]-sc.cx)*sc.sx,(P[o+1]-sc.cv)*sc.sv,P[o+2]*sc.sz]); if(q[3]<=0) continue;
+    const d=Math.hypot((q[0]/q[3]*0.5+0.5)*secGl.width-px,(0.5-q[1]/q[3]*0.5)*secGl.height-py); if(d<bd){ bd=d; best=P[o+4]; } }
+  if(best>=0&&bd<20*DPR) selectTid(best);
+}
+function buildTraj3(){
+  if(!GLT) return; const T=S.trace, inert=S.frame==='inert';
+  const toGl=(a,stride,off)=>{ const n=Math.floor(a.length/stride), o=new Float32Array(n*3); for(let i=0;i<n;i++){ const g=W2G(a[i*stride+off],a[i*stride+off+1],a[i*stride+off+2]); o[i*3]=g[0];o[i*3+1]=g[1];o[i*3+2]=g[2]; } return o; };
+  const solid=(n,c)=>{ const a=new Float32Array(n*3); for(let i=0;i<n;i++){ a[i*3]=c[0];a[i*3+1]=c[1];a[i*3+2]=c[2]; } return a; };
+  if(T){ const p=toGl(inert?T.com:T.rot,3,0); GLT.upload(bufTraj,p,solid(p.length/3,[1,0.85,0.66]),p.length/3);
+    const mp=inert?toGl(T.moon,3,0):new Float32Array(0); GLT.upload(bufMoonPath,mp,solid(mp.length/3,[0.67,0.71,0.77]),mp.length/3);
+    const e=T.events, pp=[]; if(!inert) for(let i=0;i<e.length;i+=6) pp.push(...W2G(e[i],e[i+1],e[i+2]));
+    GLT.upload(bufPierce,new Float32Array(pp),solid(pp.length/3,[0.56,0.83,0.54]),pp.length/3); }
+  else for(const b of [bufTraj,bufMoonPath,bufPierce]) GLT.upload(b,new Float32Array(0),new Float32Array(0),0);
+  renderTraj3();
+}
+function renderTraj3(){
+  if(!GLT||S.dim!=='spatial') return; GLT.clear(); const mvp=camMVP(camT,trajGl), inert=S.frame==='inert';
+  GLT.draw(bufPlane,GLT.gl.LINES,mvp,1,0.8);
+  if(!inert) GLT.draw(bufBodies,GLT.gl.POINTS,mvp,7*DPR,1); else GLT.draw(bufMoonPath,GLT.gl.LINE_STRIP,mvp,1,0.55);
+  GLT.draw(bufTraj,GLT.gl.LINE_STRIP,mvp,1,1);
+  if(!inert) GLT.draw(bufPierce,GLT.gl.POINTS,mvp,4*DPR,1);
+  const g=trajGlOv.getContext('2d'); g.clearRect(0,0,trajGlOv.width,trajGlOv.height); g.font=FONT();
+  const lab=(v,t,c)=>{ const q=mApply(mvp,v); if(q[3]<=0) return; g.fillStyle=c; g.fillText(t,(q[0]/q[3]*0.5+0.5)*trajGlOv.width+6*DPR,(0.5-q[1]/q[3]*0.5)*trajGlOv.height-6*DPR); };
+  if(!inert){ lab([-MU,0,0],'Earth','#7f8ba0'); lab([1-MU,0,0],'Moon','#7f8ba0'); lab([L1x,0,0],'L1','#e3a04f'); lab([L2x,0,0],'L2','#e3a04f'); }
+  else lab([0,0,0],'Earth (origin)','#7f8ba0');
+  lab([1.6,0,0],'x','#7f8ba0'); lab([0,0,0.65],'y','#7f8ba0'); lab([0,0.3,0],'z','#6fd3e0');
+}
+function setDim(dim,run=true){
+  S.dim=dim; const sp=dim==='spatial';
+  if(sp&&!glReady()){ setStats('3D view needs WebGL, which is unavailable here.'); S.dim='planar'; return; }
+  setPressed('dimPlanar','dimSpatial',!sp); $('zGrp').hidden=!sp; syncTools(); $('dimVal').textContent=sp?'spatial 3D':'planar';
+  for(const c of [secGl,secGlOv,trajGl,trajGlOv]) c.hidden=!sp;
+  for(const c of [secBg,secPts,secUi,trajBg,trajPath]) c.style.visibility=sp?'hidden':'visible';
+  buildColorOptions(); updateSecTitle();
+  if(sp) sizeGl(); else { drawTrajBg(); drawTrajPoly(); }
+  if(run) scheduleRun(0);
+}
+$('dimPlanar').onclick=()=>setDim('planar'); $('dimSpatial').onclick=()=>setDim('spatial');
+
+/* ================= boot ================= */
+function onResize(){ sizeCanvases(); drawSectionBg(); drawUi(); replotAll(); drawTrajBg(); drawTrajPoly(); if(S.dim==='spatial') sizeGl(); }
+window.addEventListener('resize',onResize);
+window.addEventListener('pagehide',()=>{ cancelSection(); traceWorker?.terminate(); anaWorker?.terminate(); });
+loadHash();
+$('icGrid').value=String(S.grid); $('nCross').value=String(S.nCross); $('indDays').value=String(S.indDays);
+$('z0In').value=S.z0; $('vz0In').value=S.vz0;
+setPressed('frameRot','frameInert',S.frame==='rot'); setPressed('pinPhys','pinNorm',S.pin==='physical');
+S.view0={...(axesXY()?VIEW_APSE:VIEW_Y0)};
+sizeCanvases();
+setC(S.C,false); setModel(S.model,false); setSecMode(S.secMode,false);
+if(location.hash.length>2){ try{ const o=JSON.parse(decodeURIComponent(location.hash.slice(1))); if(Array.isArray(o.v)) S.view={x0:o.v[0],x1:o.v[1],v0:o.v[2],v1:o.v[3]}; }catch{} }
+if(S.pendingSel){ const p=S.pendingSel; S.sel={anchor:[p[0],p[1]],src:{...srcCfg(),model:p[2]}}; delete S.pendingSel; }
+if(S.dim==='spatial') setDim('spatial',false);
+buildColorOptions(); updateEpochUI(); updateSecTitle(); syncSecSeg(); updateIcVal(); setPin(S.pin); drawSectionBg(); drawUi(); drawTrajBg();
+runSection();
+
+</script>
+</body>
+</html>

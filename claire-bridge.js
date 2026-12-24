@@ -59,7 +59,14 @@ const ClaireBridge = (() => {
       'app.ready': { about: 'Wait until the page has started.', args: { timeout_s: { type: 'number', min: 1, max: 300, default: 60 } },
                      run: async ({ timeout_s }) => { await until(ready, timeout_s, 'Starting'); return { app, ready: true }; } },
       ...commands };
-    async function run(name, args) {
+    /* One command at a time: they share the page's settings and its calculations. */
+    let last = Promise.resolve();
+    function run(name, args) {
+      const mine = last.then(() => runNow(name, args));
+      last = mine;
+      return mine;
+    }
+    async function runNow(name, args) {
       const key = Object.hasOwn(all, name) ? name : String(name).replace('_', '.');
       const c = Object.hasOwn(all, key) ? all[key] : null;
       if (!c) return { ok: false, command: name, error: `Unknown command "${name}". Call help for the list.` };

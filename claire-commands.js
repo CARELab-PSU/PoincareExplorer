@@ -14,7 +14,8 @@
       section: isStrobo() ? 'stroboscopic' : { y0: 'y=0', peri: 'perilune', apo: 'apolune' }[c.secType],
       axes: axesXY() ? ['x', 'y'] : ['x', 'xdot'], color: nameOf(c.colorBy), indicator_days: c.indDays,
       grid: c.grid, crossings: c.nCross, start_box: { x_min: c.box.x0, x_max: c.box.x1, xdot_min: c.box.v0, xdot_max: c.box.v1 },
-      epoch_utc: new Date(msFromJd(c.jd)).toISOString().slice(0, 16) + 'Z', epoch_used: c.model !== 'cr3bp',
+      epoch_utc: new Date(msFromJd(c.jd)).toISOString().slice(0, 16) + 'Z', epoch_used: c.model === 'hfem' || (c.model !== 'cr3bp' && S.link),
+      ...(c.model !== 'cr3bp' && c.model !== 'hfem' && !S.link ? { manual_phases_deg: { moon_true_anomaly: num(c.f0, 1), sun_angle: num(c.th0, 1) } } : {}),
       ...(c.dim === 'spatial' ? { z0: c.z0, zdot0: c.vz0 } : {}),
       frame: S.frame === 'rot' ? 'rotating' : 'inertial', mu: MU, length_unit_km: LU, time_unit_s: num(TU, 3),
       computing: S.running, points: S.npts, trajectories: S.ics.length / 3,
@@ -110,8 +111,9 @@
         say: ['trace the trajectory at x = 0.85', 'pick this point'],
         args: { x: { type: 'number', required: true }, xdot: { type: 'number', default: 0 }, timeout_s: { ...wait, default: 60 } },
         run: async ({ x, xdot, timeout_s }) => {
-          S.sel = { anchor: [x, xdot], src: srcCfg() }; requestTrace(); saveHash();
-          await until(() => S.trace || !traceWorker, timeout_s, 'The trace');
+          const mine = S.sel = { anchor: [x, xdot], src: srcCfg() }; requestTrace(); saveHash();
+          await until(() => S.sel !== mine || S.trace || !traceWorker, timeout_s, 'The trace');
+          if (S.sel !== mine) throw new Error('The selection was changed on the page before the trace finished.');
           if (!S.trace) throw new Error($('trajInfo').textContent);
           const d = S.trace;
           return { state0: Array.from(d.rho0), jacobi_constant: num(d.C0, 9), returns: d.nEv, days: num(d.days, 3), outcome: d.reason };
@@ -125,7 +127,8 @@
           if (x === undefined && !S.sel) throw new Error('Give x (and xdot), or select a trajectory first.');
           if (x !== undefined) { S.sel = { anchor: [x, xdot ?? 0], src: srcCfg() }; requestTrace(); saveHash(); }
           runAnalysis('periodic', true);
-          await until(() => S.ana && (S.ana.data || !anaWorker), timeout_s, 'The search');
+          await until(() => !S.ana || S.ana.data || !anaWorker, timeout_s, 'The search');
+          if (!S.ana) throw new Error('The search was cancelled on the page before it finished.');
           const d = S.ana.data;
           if (!d) throw new Error($('anaSummary').textContent);
           if (!d.converged) throw new Error(d.message);
@@ -144,6 +147,7 @@
           if (zdot0 !== undefined) { S.vz0 = zdot0; $('vz0In').value = zdot0; }
           setDim(dimension, false);
           if (S.dim !== dimension) throw new Error('The 3-D view needs WebGL, which this browser does not have.');
+          saveHash();
           return compute(timeout_s);
         } },
       'view.zoom': { about: 'Set the range of the section plot, or put it back to normal with no options.', say: ['zoom in on the island', 'reset the view'],

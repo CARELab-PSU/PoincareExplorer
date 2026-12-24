@@ -1,0 +1,319 @@
+[
+ {
+  "name": "help",
+  "description": "List the commands.",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "app_ready",
+  "description": "Wait until the page has started.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "timeout_s": {
+     "type": "number",
+     "description": "Range 1 to 300. Default 60."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "state",
+  "description": "Every setting on screen now, with units and how many points are shown. Example requests: \"what is on the screen\", \"current settings\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "section_compute",
+  "description": "Change any settings given, compute the Poincare section, wait for it, and return a summary. Settings left out stay as they are. Example requests: \"show the Poincare section at C = 3.12\", \"use the BCR4BP\", \"show the perilune map\", \"color by chaos\", \"finer grid\", \"MEGNO map\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "C": {
+     "type": "number",
+     "description": "Jacobi constant. Range 2.9 to 3.4."
+    },
+    "model": {
+     "type": "string",
+     "enum": [
+      "cr3bp",
+      "er3bp",
+      "bcr4bp",
+      "hr4bp",
+      "qhr4bp",
+      "hfem"
+     ],
+     "description": "Dynamical model. The date matters for all but cr3bp."
+    },
+    "section": {
+     "type": "string",
+     "enum": [
+      "y0",
+      "perilune",
+      "apolune",
+      "stroboscopic"
+     ],
+     "description": "Surface: y = 0, closest or farthest from the Moon, or once per forcing period."
+    },
+    "color": {
+     "type": "string",
+     "enum": [
+      "trajectory",
+      "jacobi_error",
+      "megno",
+      "ftle",
+      "zdot"
+     ],
+     "description": "Point color. megno and ftle measure chaos and take longer. zdot is for spatial only."
+    },
+    "indicator_days": {
+     "type": "number",
+     "enum": [
+      30,
+      90,
+      180,
+      365
+     ],
+     "description": "Days used for megno and ftle."
+    },
+    "grid": {
+     "type": "number",
+     "enum": [
+      10,
+      20,
+      35,
+      50
+     ],
+     "description": "Starting points along each side of the box."
+    },
+    "crossings": {
+     "type": "number",
+     "enum": [
+      20,
+      50,
+      100,
+      200
+     ],
+     "description": "Returns kept for each trajectory."
+    },
+    "x_min": {
+     "type": "number",
+     "description": "Box of starting points, nondimensional rotating frame."
+    },
+    "x_max": {
+     "type": "number",
+     "description": ""
+    },
+    "xdot_min": {
+     "type": "number",
+     "description": ""
+    },
+    "xdot_max": {
+     "type": "number",
+     "description": ""
+    },
+    "epoch_utc": {
+     "type": "string",
+     "description": "Date and time such as 2026-03-01T12:00, 2024 to 2035."
+    },
+    "timeout_s": {
+     "type": "number",
+     "description": "Longest wait in seconds. Range 1 to 600. Default 120."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "preset_show",
+  "description": "Show a ready-made region in the planar problem: sets C, the box and the view, then computes. Example requests: \"show the lunar realm\", \"distant retrograde region\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "preset": {
+     "type": "string",
+     "enum": [
+      "Earth\u2013Moon overview (L1 & L2 open)",
+      "Lunar realm, L1 neck just open",
+      "Closed lunar realm (C > C(L1))",
+      "Closed Earth realm (C > C(L1))",
+      "Distant retrograde region (all open)",
+      "Beyond L2 (exterior transfers)"
+     ],
+     "description": ""
+    },
+    "timeout_s": {
+     "type": "number",
+     "description": "Longest wait in seconds. Range 1 to 600. Default 120."
+    }
+   },
+   "required": [
+    "preset"
+   ]
+  }
+ },
+ {
+  "name": "section_points",
+  "description": "The section points on screen as rows, evenly thinned to at most `limit`. Nondimensional rotating frame. Example requests: \"give me the section data\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "limit": {
+     "type": "integer",
+     "description": "Range 1 to 20000. Default 500."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "trajectory_select",
+  "description": "Trace the trajectory that starts on y = 0 at (x, xdot) with ydot > 0 at the present C, and show it. In cr3bp the state is exact. Example requests: \"trace the trajectory at x = 0.85\", \"pick this point\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "number",
+     "description": ""
+    },
+    "xdot": {
+     "type": "number",
+     "description": "Default 0."
+    },
+    "timeout_s": {
+     "type": "number",
+     "description": "Longest wait in seconds. Range 1 to 600. Default 60."
+    }
+   },
+   "required": [
+    "x"
+   ]
+  }
+ },
+ {
+  "name": "orbit_find_periodic",
+  "description": "Find the periodic orbit nearest a point (x, xdot) on y = 0, or nearest the selected trajectory. Planar cr3bp only. Returns its start state, period, and stability. Example requests: \"find the periodic orbit near here\", \"is there a periodic orbit near x = 0.8\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "number",
+     "description": ""
+    },
+    "xdot": {
+     "type": "number",
+     "description": ""
+    },
+    "timeout_s": {
+     "type": "number",
+     "description": "Longest wait in seconds. Range 1 to 600. Default 120."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "selection_clear",
+  "description": "Clear the selected trajectory and close the orbit panel.",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "view_frame",
+  "description": "Trajectory plot frame. Example requests: \"show it in the inertial frame\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "frame": {
+     "type": "string",
+     "enum": [
+      "rotating",
+      "inertial"
+     ],
+     "description": ""
+    }
+   },
+   "required": [
+    "frame"
+   ]
+  }
+ },
+ {
+  "name": "view_dimension",
+  "description": "Planar sections, or the spatial 3-D problem with a start height z0 and rate zdot0; recomputes. Example requests: \"show it in 3D\", \"back to planar\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "dimension": {
+     "type": "string",
+     "enum": [
+      "planar",
+      "spatial"
+     ],
+     "description": ""
+    },
+    "z0": {
+     "type": "number",
+     "description": ""
+    },
+    "zdot0": {
+     "type": "number",
+     "description": ""
+    },
+    "timeout_s": {
+     "type": "number",
+     "description": "Longest wait in seconds. Range 1 to 600. Default 120."
+    }
+   },
+   "required": [
+    "dimension"
+   ]
+  }
+ },
+ {
+  "name": "view_zoom",
+  "description": "Set the range of the section plot, or put it back to normal with no options. Example requests: \"zoom in on the island\", \"reset the view\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "x_min": {
+     "type": "number",
+     "description": ""
+    },
+    "x_max": {
+     "type": "number",
+     "description": ""
+    },
+    "vertical_min": {
+     "type": "number",
+     "description": "xdot, or y on perilune and apolune maps."
+    },
+    "vertical_max": {
+     "type": "number",
+     "description": ""
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "share_link",
+  "description": "A web address that opens the explorer with these settings. Example requests: \"give me a link to this\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ }
+]
